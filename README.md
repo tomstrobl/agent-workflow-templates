@@ -10,11 +10,13 @@ A Claude Code plugin: agents fill one backlog, other agents work it, and nothing
 ## Install
 
 ```
-/plugin install agent-workflow --marketplace tomstrobl/agent-workflow-templates
-/agent-workflow:workflow-setup        # once per project
+/plugin marketplace add tomstrobl/agent-workflow-templates
+/plugin install agent-workflow@agent-workflow-templates
+/agent-workflow:workflow-setup        # once per project, from its root
 ```
 
-The repo is private: you need read access, and `gh auth login && gh auth setup-git` once.
+Setup reads the repository, asks what it cannot tell (ranking rule, human checks, literature), writes `.claude/workflow.*`, proves the verify command and the hooks work, and commits all of it on a `workflow-setup` branch for you to review.
+While the repository is private, installing it needs read access and `gh auth login && gh auth setup-git` once.
 
 ## Use
 

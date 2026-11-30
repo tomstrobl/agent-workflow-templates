@@ -1,12 +1,13 @@
 """Find which vault works each PDF cites, by first author and year in the same line of its
 text (and standards by number), for works OpenAlex has no reference list for. -> ./pdf_edges.json"""
 import json, os, re, unicodedata
+from oa import STANDARD
 z = json.load(open('zotero.json')); rc = json.load(open('repo_cited.json'))
 fold = lambda s: unicodedata.normalize('NFKD', s).encode('ascii', 'ignore').decode().lower()
 works = [('Z:' + o['key'], o['creators'][0][0] if o['creators'] else None, (o['fields'].get('date') or '')[:4], None) for o in z]
 for i, w in enumerate(rc):
     if w.get('zotero_key'): continue
-    m = re.match(r'((ISO|AES|RFC|ANSI/CTA)[ -]?[0-9][0-9-]*)', w.get('title') or '')
+    m = STANDARD.match(w.get('title') or '')
     works.append((f'R:{i}', w['authors'][0].split(',')[0] if w['authors'] else None, str(w.get('year') or ''), m.group(1) if m else None))
 found = set()
 for f in os.listdir('fulltext'):

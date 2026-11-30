@@ -2,10 +2,10 @@
 """Stop hook: do not finish a turn after changing what verify tests until verify has passed since.
 
 A turn may end when no watched file changed during this session, or when
-`.claude/state/verify.passed` (written by verify.py) records a passing run that
+`.claude/state/verify.passed` (written by workflow-verify) records a passing run that
 started after the newest such change. An untracked file first written while that
 run was going is the run's own output (a bytecode cache, a build product) and is
-covered by it; a tracked file edited during the run is not. verify.py removes the record when a run
+covered by it; a tracked file edited during the run is not. workflow-verify removes the record when a run
 starts, so a failed run and a crashed one both read as "not passed since".
 
 A change is a file that differs from where this branch left the main branch, or
@@ -30,6 +30,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import datetime
 
 
 def git(cwd, *args):
@@ -73,12 +74,28 @@ def changed_files(top, since, main_branch, remote):
 
 
 def session_start(transcript_path):
-    """When this session began: its transcript's creation time, or 0 if unknown."""
+    """When this session began, or 0 if unknown.
+
+    The first timestamp in the transcript, which every platform has; else the
+    transcript's creation time where the platform records one (macOS, BSD,
+    Windows). Never its change time: that moves with every message, so a gate
+    reading it would charge nothing and never refuse (Linux has no other).
+    """
     try:
-        st = os.stat(transcript_path)
-    except (OSError, TypeError):
+        with open(transcript_path, encoding="utf-8", errors="replace") as f:
+            for _, line in zip(range(50), f):
+                try:
+                    stamp = json.loads(line).get("timestamp")
+                except (ValueError, AttributeError):
+                    continue
+                if isinstance(stamp, str):
+                    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except (OSError, TypeError, ValueError):
+        pass
+    try:
+        return float(os.stat(transcript_path).st_birthtime)
+    except (OSError, TypeError, AttributeError):
         return 0.0
-    return getattr(st, "st_birthtime", st.st_ctime)
 
 
 def mtime(path):

@@ -123,7 +123,7 @@ All in a Chrome tab of the agent's own, on the author's VPN; wait 2 to 3 s after
 
 | Publisher | How |
 |---|---|
-| AIP (JASA and others) | From any `pubs.aip.org` page, fetch the article-lookup page by DOI and read the `article-pdf/...pdf` link out of the HTML (none means not subscribed). Navigate to it; on the watermark host, `fetch(location.href)`, check the first bytes are `%PDF-`, and save the blob with an `<a download="zotpdf-KEY.pdf">`. |
+| AIP Publishing | From any `pubs.aip.org` page, fetch the article-lookup page by DOI and read the `article-pdf/...pdf` link out of the HTML (none means not subscribed). Navigate to it; on the watermark host, `fetch(location.href)`, check the first bytes are `%PDF-`, and save the blob with an `<a download="zotpdf-KEY.pdf">`. |
 | Elsevier (ScienceDirect) | The author ticks the human check once. Resolve the DOI to `/science/article/pii/<PII>`; navigate to `/science/article/pii/<PII>/pdf`, which lands on `pdf.sciencedirectassets.com`; save as for AIP. |
 | IEEE Xplore | Needs the author's institutional sign-in. Look up the article number by DOI (POST `/rest/search` with `queryText: "DOI":<doi>`) and fetch `/stampPDF/getPDF.jsp?tp=&arnumber=<n>` on the same origin; save the blob. |
 | Springer, Wiley, Taylor & Francis | The DOI's landing page links the PDF when subscribed; fetch it on the same origin, check `%PDF-`, save the blob. |

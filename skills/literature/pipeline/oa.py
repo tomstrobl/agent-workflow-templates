@@ -57,6 +57,12 @@ def crossref_search(q, rows=3):
     return (r or {}).get('message', {}).get('items', [])
 
 
+# A standard, named by its body and number ("ISO 3382-1", "RFC 9110", "IEEE Std 754-2019"). Standards are
+# mostly not in OpenAlex, so they are not looked up, and a PDF cites them by number rather than by author.
+STANDARD = re.compile(r'((?:ISO/IEC|ISO|IEC|IEEE Std|IEEE|RFC|ANSI(?:/[A-Z]+)?|ITU-[RT] [A-Z]|ASTM|DIN EN|DIN|EN|BS|NIST SP|ETSI|AES)'
+                      r'[ -]?[0-9][0-9.-]*)')
+
+
 def inv_abstract(ii):
     if not ii: return ''
     return ' '.join(w for p, w in sorted((p, w) for w, ps in ii.items() for p in ps))

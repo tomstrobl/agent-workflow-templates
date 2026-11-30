@@ -1,6 +1,6 @@
 ---
 name: backlog
-description: The project's ranked backlog - the one shared to-do list that bug hunts, literature runs, play-tests and people add to, and that overnight runs and single sessions work from the top down. Load before proposing what to work on next, judging whether something is worth doing, starting, adding or closing a backlog item, or answering a question about "item N". Triggers - "what next", "what should I work on", "add to the backlog", "backlog item", "item N", "is X worth doing", "close item", "rank the backlog", "what is open".
+description: The project's ranked backlog - the one shared to-do list that bug hunts, literature runs, other sessions and people add to, and that overnight runs and single sessions work from the top down. Load before proposing what to work on next, judging whether something is worth doing, starting, adding or closing a backlog item, or answering a question about "item N". Triggers - "what next", "what should I work on", "add to the backlog", "backlog item", "item N", "is X worth doing", "close item", "rank the backlog", "what is open".
 user-invocable: true
 ---
 

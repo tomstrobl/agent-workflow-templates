@@ -1,4 +1,4 @@
-"""Write the ZenNotes literature vault from the pipeline's state.
+"""Write the literature vault (Markdown notes for ZenNotes or Obsidian) from the pipeline's state.
 
 Run from the state directory (the vault's .generator/), after the other steps:
     python3 <pipeline>/build_vault.py "<vault root>"
@@ -14,6 +14,7 @@ from pathlib import Path
 VAULT = Path(sys.argv[1])
 FORCE = '--force' in sys.argv
 from config import NOTE, PROJECT, REPO
+from oa import STANDARD
 
 z = json.load(open('zotero.json')); oz = json.load(open('oa_zot.json'))
 rc = json.load(open('repo_cited.json')); orr = json.load(open('oa_repo.json'))
@@ -54,7 +55,7 @@ def inv_abstract(ii):
 
 
 def esc(s):
-    # PDF and abstract text must not create wikilinks or tags in ZenNotes.
+    # PDF and abstract text must not create wikilinks or tags in the note app.
     s = s.replace('[[', '[\\[')
     return re.sub(r'(?<![\w&/\\])#(?=[\w])', r'\\#', s)
 
@@ -109,8 +110,11 @@ for i, w in enumerate(rc):
 oa2v = {w['oa']['id']: v for v, w in W.items() if w.get('oa')}
 for k in ext2:
     s = ost.get(k)
-    if k in oa2v or not s or not s.get('title') or s['title'].strip().lower() == 'journal of the audio engineering society':
+    if k in oa2v or not s or not s.get('title'):
         continue
+    venue = ((s.get('primary_location') or {}).get('source') or {}).get('display_name') or ''
+    if s['title'].strip().lower() == venue.strip().lower():
+        continue  # OpenAlex lists a journal or proceedings volume as a work; it is a venue, not a paper
     if s['title'].isupper(): s['title'] = s['title'].capitalize()
     v = 'S:' + k.split('/')[-1]
     W[v] = dict(
@@ -138,9 +142,10 @@ for (a, b), src in E.items(): cites[a].append((b, src)); citedby[b].append((a, s
 # --- note names (the title is the filename; wikilinks resolve by it) -----------
 names, used = {}, set()
 for v, w in W.items():
-    m = re.match(r'([A-Z/]+[ -]?[\w.-]+?(?:-\d+)?(?:-\d{4})?):\s*(.*)', w['title']) if re.match(r'(ISO|AES|RFC|ANSI)', w['title']) else None
-    if m:
-        n = f"{m.group(1).replace('/', '-')} ({w['year']}) {short_title(re.sub(r'^(Building a|A)coustics - ', '', m.group(2)))}"
+    m = STANDARD.match(w['title'])
+    if m:  # a standard is named by its number: "ISO 3382-1 (2009) Measurement of ..."
+        rest = w['title'][m.end():].lstrip(' :-')
+        n = f"{m.group(1).replace('/', '-')} ({w['year'] or 'n.d.'}) {short_title(rest)}"
     else:
         n = f"{author_label(w['fams'])} ({w['year'] or 'n.d.'}) {short_title(w['title'])}"
     n = base = clean_fn(n); j = 2

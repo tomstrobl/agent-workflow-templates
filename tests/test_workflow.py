@@ -91,9 +91,15 @@ class Project:
         return r.returncode, r.stderr
 
     def transcript(self):
-        """A file standing in for the session transcript; its birth time is the session start."""
-        p = os.path.join(self.tmp, f'transcript-{time.time()}.jsonl')
-        open(p, 'w').close()
+        """A file standing in for the session transcript, shaped like Claude Code's: a first line
+        with no time, then the first stamped entry, which is when the session began."""
+        time.sleep(0.05)  # the stamp has millisecond resolution; keep it clear of a write just before
+        now = time.time()
+        p = os.path.join(self.tmp, f'transcript-{now}.jsonl')
+        stamp = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(now)) + '.%03dZ' % int(now % 1 * 1000)
+        with open(p, 'w') as f:
+            f.write(json.dumps({'type': 'session-owner'}) + '\n')
+            f.write(json.dumps({'type': 'user', 'timestamp': stamp}) + '\n')
         time.sleep(1.1)  # file times have a resolution that must separate start from edits
         return p
 
@@ -170,18 +176,30 @@ class PluginTest(unittest.TestCase):
                     path = h['command'].split('"')[1].replace('${CLAUDE_PLUGIN_ROOT}', ROOT)
                     self.assertTrue(os.path.exists(path), path)
 
-    def test_bin_is_executable(self):
-        for f in os.listdir(os.path.join(ROOT, 'bin')):
-            self.assertTrue(os.access(os.path.join(ROOT, 'bin', f), os.X_OK), f)
+    def test_scripts_are_executable(self):
+        pipeline = os.path.join(ROOT, 'skills', 'literature', 'pipeline')
+        scripts = [os.path.join(ROOT, 'bin', f) for f in os.listdir(os.path.join(ROOT, 'bin'))]
+        scripts += [os.path.join(pipeline, f) for f in os.listdir(pipeline) if f.endswith('.sh')]
+        for path in scripts:
+            self.assertTrue(os.access(path, os.X_OK), path)
+
+    def test_shell_scripts_are_bash(self):
+        # zsh is not on every machine (most Linux images lack it); bash is.
+        pipeline = os.path.join(ROOT, 'skills', 'literature', 'pipeline')
+        for f in (f for f in os.listdir(pipeline) if f.endswith('.sh')):
+            path = os.path.join(pipeline, f)
+            self.assertEqual(read(path).split('\n', 1)[0], '#!/usr/bin/env bash', f)
+            run(['bash', '-n', path], ROOT)
 
     def test_no_old_layout_paths(self):
         r = run(['grep', '-rnE', r'\.claude/(skills|hooks)/|install\.sh', 'skills', 'hooks', 'templates'], ROOT, check=False)
         self.assertEqual(r.stdout.strip(), '', r.stdout)
 
-    def test_no_brainrot_left(self):
-        r = run(['grep', '-rIil', 'brainrot', 'skills', 'hooks', 'bin', 'templates', 'README.md', '.claude-plugin'],
-                ROOT, check=False)
-        self.assertEqual(r.stdout.strip(), '', 'project-specific words left in: ' + r.stdout)
+    def test_nothing_machine_specific(self):
+        # The plugin serves any project on any machine: no home directory, no one machine's install paths.
+        r = run(['grep', '-rInE', r'/Users/|/home/|/opt/(anaconda|homebrew)|~/Documents/GitHub',
+                 'skills', 'hooks', 'bin', 'templates', 'README.md', '.claude-plugin'], ROOT, check=False)
+        self.assertEqual(r.stdout.strip(), '', 'machine-specific paths left in: ' + r.stdout)
 
     @unittest.skipUnless(shutil.which('claude'), 'needs the claude CLI')
     def test_claude_validates_it(self):
@@ -217,6 +235,16 @@ class VerifyGateTest(unittest.TestCase):
         # An edit after the passing run is charged again.
         time.sleep(1.1)
         self.p.write('src/calc.py', 'def add(a, b):\n    return b + a\n')
+        self.assertEqual(self.p.hook('verify_gate.py', self.payload(t))[0], 2)
+
+    def test_transcript_written_after_the_edit_still_charges_it(self):
+        # Every message appends to the transcript, so its change time is always newer than the
+        # edits; the session start must come from inside it (Linux has no file birth time).
+        t = self.p.transcript()
+        self.p.write('src/calc.py', 'def add(a, b):\n    return a + b  # touched\n')
+        time.sleep(1.1)
+        with open(t, 'a') as f:
+            f.write(json.dumps({'type': 'assistant', 'timestamp': '2099-01-01T00:00:00.000Z'}) + '\n')
         self.assertEqual(self.p.hook('verify_gate.py', self.payload(t))[0], 2)
 
     def test_failing_verify_removes_the_record(self):
@@ -375,6 +403,29 @@ class LiteratureTest(unittest.TestCase):
         r = self.py('build_vault.py', self.vault, check=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('refusing to rebuild', r.stderr)
+
+    def test_standards_and_venues(self):
+        run([sys.executable, os.path.join(self.pipe, 'init_vault.py')], self.p.dir)
+        self.fixtures()
+        g = os.path.join(self.vault, '.generator')
+        cited = load(os.path.join(g, 'repo_cited.json'))
+        cited.append({'authors': [], 'year': 2022, 'title': 'RFC 9110: HTTP Semantics', 'venue': None, 'doi': None,
+                      'type': 'standard', 'cited_in': ['docs/literature/methods.md'], 'what_for': 'protocol',
+                      'confidence': 'explicit', 'topic': 'Methods'})
+        dump(cited, os.path.join(g, 'repo_cited.json'))
+        # OpenAlex sometimes lists a journal as a work that papers cite; it is a venue, not a paper.
+        stubs = load(os.path.join(g, 'oa_stubs.json'))
+        stubs['https://openalex.org/W8'] = {'id': 'https://openalex.org/W8', 'title': 'Journal of Examples',
+                                            'publication_year': 2000, 'authorships': [], 'referenced_works': [],
+                                            'primary_location': {'source': {'display_name': 'Journal of Examples'}}}
+        dump(stubs, os.path.join(g, 'oa_stubs.json'))
+        dump({'https://openalex.org/W9': 2, 'https://openalex.org/W8': 2}, os.path.join(g, 'ext2.json'))
+        self.py('pdf_citations.py')
+        out = self.py('build_vault.py', self.vault).stdout
+        self.assertIn("'stub': 1", out)
+        self.assertTrue(os.path.exists(os.path.join(self.vault, 'Methods', 'RFC 9110 (2022) HTTP Semantics.md')),
+                        os.listdir(os.path.join(self.vault, 'Methods')))
+        self.py('check_vault.py', self.vault)
 
     def test_rank_refuses_unknown_paper(self):
         run([sys.executable, os.path.join(self.pipe, 'init_vault.py')], self.p.dir)

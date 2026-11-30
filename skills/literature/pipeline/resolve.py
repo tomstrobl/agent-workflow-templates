@@ -1,7 +1,7 @@
 """Resolve every Zotero item (oa_zot.json) and every repo-cited work outside Zotero
 (oa_repo.json) in OpenAlex: by DOI, else by title. Cached, so a rerun only asks for new ones."""
-import json, re
-from oa import by_doi, by_title, save
+import json
+from oa import STANDARD, by_doi, by_title, save
 z = json.load(open('zotero.json')); rc = json.load(open('repo_cited.json'))
 oz, orr, weak = {}, {}, []
 for o in z:
@@ -14,7 +14,7 @@ for o in z:
 for i, w in enumerate(rc):
     if w.get('zotero_key') or w.get('merge_zotero_key'): continue
     t = w.get('title') or ''
-    if w.get('type') == 'standard' or re.match(r'(RFC|ISO|AES\d|AES |ANSI)', t): orr[str(i)] = None; continue
+    if w.get('type') == 'standard' or STANDARD.match(t): orr[str(i)] = None; continue
     r = by_doi(w['doi']) if w.get('doi') else None; s = 1.0
     if not r and t:
         r, s = by_title(t, w.get('year'), w['authors'][0].split(',')[0] if w['authors'] else None)
