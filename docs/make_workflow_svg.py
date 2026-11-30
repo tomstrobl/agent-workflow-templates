@@ -22,38 +22,37 @@ THEMES = {
         you=("#0f3420", "#3fb950", "#c6f6d5")),
 }
 
-W, H = 1000, 340
-CY = 170  # the chart's centre line
+# Drawn for GitHub's README column (about 650 px wide), so the text stays readable when scaled.
+W, H = 758, 282
+CY = 150  # the chart's centre line
+TOP, GH = 54, 192  # the stage boxes' top edge and height
 
 
-def box(x, y, w, h, colours, title, sub=None, bold=True):
+def box(x, y, w, h, colours, title, sub=None):
     fill, stroke, ink = colours
-    out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>']
     cx = x + w / 2
+    out = [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="10" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>']
     if sub:
-        out.append(f'<text x="{cx}" y="{y + h / 2 - 3}" fill="{ink}" font-size="14" font-weight="{600 if bold else 400}" text-anchor="middle">{title}</text>')
-        out.append(f'<text x="{cx}" y="{y + h / 2 + 14}" fill="{ink}" font-size="12" opacity="0.85" text-anchor="middle">{sub}</text>')
+        out.append(f'<text x="{cx}" y="{y + h / 2 - 2}" fill="{ink}" font-size="15" font-weight="600" text-anchor="middle">{title}</text>')
+        out.append(f'<text x="{cx}" y="{y + h / 2 + 15}" fill="{ink}" font-size="12.5" opacity="0.85" text-anchor="middle">{sub}</text>')
     else:
-        out.append(f'<text x="{cx}" y="{y + h / 2 + 5}" fill="{ink}" font-size="14" font-weight="{600 if bold else 400}" text-anchor="middle">{title}</text>')
+        out.append(f'<text x="{cx}" y="{y + h / 2 + 5}" fill="{ink}" font-size="15" font-weight="600" text-anchor="middle">{title}</text>')
     return out
 
 
-def arrow(d, t, label=None, lx=0, ly=0):
-    out = [f'<path d="{d}" fill="none" stroke="{t["line"]}" stroke-width="1.6" marker-end="url(#head)"/>']
-    if label:
-        out.append(f'<text x="{lx}" y="{ly}" fill="{t["muted"]}" font-size="12" text-anchor="middle">{label}</text>')
-    return out
+def arrow(d, t):
+    return [f'<path d="{d}" fill="none" stroke="{t["line"]}" stroke-width="1.6" marker-end="url(#head)"/>']
 
 
-def group(x, y, w, h, n, title, t):
+def group(x, w, n, title, t):
     """A dashed stage box with a numbered badge and its title above it, centred together."""
     cx = x + w / 2
-    tw = len(title) * 7.4  # about the width of 13 px semibold text
-    bx = cx - (tw + 26) / 2 + 10  # the badge's centre; badge, gap and title together are centred
-    return [f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="14" fill="none" stroke="{t["group"]}" stroke-width="1.2" stroke-dasharray="5 4"/>',
-            f'<circle cx="{bx}" cy="{y - 17}" r="10" fill="{t["badge"]}"/>',
-            f'<text x="{bx}" y="{y - 13}" fill="{t["badge_ink"]}" font-size="12" font-weight="700" text-anchor="middle">{n}</text>',
-            f'<text x="{bx + 16}" y="{y - 12.5}" fill="{t["stage"]}" font-size="13" font-weight="600">{title}</text>']
+    tw = len(title) * 7.9  # about the width of 14 px semibold text
+    bx = cx - (tw + 26) / 2 + 10
+    return [f'<rect x="{x}" y="{TOP}" width="{w}" height="{GH}" rx="14" fill="none" stroke="{t["group"]}" stroke-width="1.2" stroke-dasharray="5 4"/>',
+            f'<circle cx="{bx}" cy="{TOP - 20}" r="10.5" fill="{t["badge"]}"/>',
+            f'<text x="{bx}" y="{TOP - 15.5}" fill="{t["badge_ink"]}" font-size="12.5" font-weight="700" text-anchor="middle">{n}</text>',
+            f'<text x="{bx + 17}" y="{TOP - 15}" fill="{t["stage"]}" font-size="14" font-weight="600">{title}</text>']
 
 
 def svg(t):
@@ -62,45 +61,48 @@ def svg(t):
          f'<path d="M0,0 L10,5 L0,10 z" fill="{t["line"]}"/></marker></defs>']
 
     # 1  Add work: three equal boxes.
-    o += group(20, 58, 180, 224, "1", "Add work", t)
-    for i, (title, sub) in enumerate((("Bug hunt", "finds bugs"), ("Literature", "papers → ideas"), ("You", "your own items"))):
-        o += box(40, 74 + i * 66, 140, 50, t["add"], title, sub)
+    o += group(4, 156, "1", "Add work", t)
+    rows = (CY - 60, CY, CY + 60)
+    for y, (title, sub) in zip(rows, (("Bug hunt", "finds bugs"), ("Literature", "papers → ideas"), ("You", "your own items"))):
+        o += box(17, y - 24, 130, 48, t["add"], title, sub)
 
     # The backlog, as a cylinder.
     fill, stroke, ink = t["hub"]
-    x0, x1, top, bot, ry = 250, 400, CY - 46, CY + 46, 12
+    x0, x1, top, bot, ry = 186, 298, CY - 42, CY + 42, 11
+    cx = (x0 + x1) / 2
     o += [f'<path d="M{x0},{top} L{x0},{bot} A{(x1 - x0) / 2},{ry} 0 0 0 {x1},{bot} L{x1},{top}" fill="{fill}" stroke="{stroke}" stroke-width="2.4"/>',
-          f'<ellipse cx="{(x0 + x1) / 2}" cy="{top}" rx="{(x1 - x0) / 2}" ry="{ry}" fill="{fill}" stroke="{stroke}" stroke-width="2.4"/>',
-          f'<text x="{(x0 + x1) / 2}" y="{CY + 4}" fill="{ink}" font-size="16" font-weight="700" text-anchor="middle">Backlog</text>',
-          f'<text x="{(x0 + x1) / 2}" y="{CY + 24}" fill="{ink}" font-size="12" opacity="0.85" text-anchor="middle">one ranked list</text>']
-    for i in range(3):
-        y = 99 + i * 66
-        o += arrow(f"M180,{y} C215,{y} 215,{CY} {x0 - 2},{CY}", t)
+          f'<ellipse cx="{cx}" cy="{top}" rx="{(x1 - x0) / 2}" ry="{ry}" fill="{fill}" stroke="{stroke}" stroke-width="2.4"/>',
+          f'<text x="{cx}" y="{CY + 6}" fill="{ink}" font-size="17" font-weight="700" text-anchor="middle">Backlog</text>',
+          f'<text x="{cx}" y="{CY + 25}" fill="{ink}" font-size="12.5" opacity="0.85" text-anchor="middle">one ranked list</text>']
+    for y in rows:
+        o += arrow(f"M147,{y} C168,{y} 166,{CY} {x0 - 2},{CY}", t)
 
     # 2  Overnight: two agents in parallel.
-    o += group(450, 58, 200, 224, "2", "Work overnight", t)
-    for i, y in enumerate((92, 196)):
-        o += box(470, y - 30, 160, 60, t["work"], f"Agent {i + 1}", "one task, own branch")
-        o += arrow(f"M{x1},{CY} C425,{CY} 435,{y} 468,{y}", t)
+    o += group(322, 158, "2", "Work overnight", t)
+    agents = (CY - 46, CY + 46)
+    for i, y in enumerate(agents):
+        o += box(332, y - 28, 138, 56, t["work"], f"Agent {i + 1}", "one task each")
+        o += arrow(f"M{x1},{CY} C318,{CY} 312,{y} 330,{y}", t)
 
     # 3  The verify gate.
-    gx, gr = 735, 50
-    o += group(672, 58, 126, 224, "3", "Check", t)
+    gx, gr = 542, 42
     fill, stroke, ink = t["gate"]
+    o += group(492, 100, "3", "Check", t)
     o += [f'<path d="M{gx},{CY - gr} L{gx + gr},{CY} L{gx},{CY + gr} L{gx - gr},{CY} z" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>',
-          f'<text x="{gx}" y="{CY - 2}" fill="{ink}" font-size="14" font-weight="600" text-anchor="middle">verify</text>',
-          f'<text x="{gx}" y="{CY + 15}" fill="{ink}" font-size="12" text-anchor="middle">passes?</text>']
-    for y in (92, 196):
-        o += arrow(f"M630,{y} C670,{y} 670,{CY} {gx - gr - 2},{CY}", t)
-    # No: back to work, under the chart.
-    o += arrow(f"M{gx},{CY + gr} C{gx},{H - 14} 550,{H - 14} 550,{196 + 32}", t, "no: back to work", 650, H - 20)
+          f'<text x="{gx}" y="{CY - 1}" fill="{ink}" font-size="15" font-weight="600" text-anchor="middle">verify</text>',
+          f'<text x="{gx}" y="{CY + 15}" fill="{ink}" font-size="12.5" text-anchor="middle">passes?</text>']
+    for y in agents:
+        o += arrow(f"M470,{y} C490,{y} 484,{CY} {gx - gr - 2},{CY}", t)
+    # No: back to work, just under the stage boxes.
+    o += arrow(f"M{gx},{CY + gr} C{gx},266 401,266 401,{agents[1] + 30}", t)
+    o.append(f'<text x="{(gx + 401) / 2}" y="{H - 8}" fill="{t["muted"]}" font-size="12.5" font-weight="600" text-anchor="middle">no: back to work</text>')
 
-    # 4  Morning: report, then you.
-    o += group(820, 58, 160, 224, "4", "Review", t)
-    o += box(835, CY - 66, 130, 50, t["you"], "Report", "HTML, phone too")
-    o += box(835, CY + 16, 130, 50, t["you"], "You pick", "agent merges")
-    o += arrow(f"M{gx + gr},{CY} C805,{CY} 805,{CY - 41} 833,{CY - 41}", t, "yes", 810, CY + 20)
-    o += arrow(f"M900,{CY - 16} L900,{CY + 14}", t)
+    # 4  Review: report, then you.
+    o += group(604, 150, "4", "Review", t)
+    o += box(617, CY - 64, 124, 50, t["you"], "Report", "HTML, phone too")
+    o += box(617, CY + 14, 124, 50, t["you"], "You pick", "agent merges")
+    o += arrow(f"M{gx + gr},{CY} C604,{CY} 598,{CY - 39} 615,{CY - 39}", t)
+    o += arrow(f"M679,{CY - 14} L679,{CY + 12}", t)
 
     o.append('</svg>')
     return "\n".join(o) + "\n"
