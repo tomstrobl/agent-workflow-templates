@@ -1,0 +1,112 @@
+---
+name: overnight
+description: Work the backlog unattended for a fixed time - a night, a weekend afternoon - one branch per task, and leave every branch for the author to review in the morning. A main session orchestrates and never works a task; a planner queues the most important tasks; each task runs in its own worktree subagent with a fresh context until it is done, needs the author's decision, needs a human check, or is blocked, and then the next task starts on a fresh branch. Also the morning half - a fresh agent reads every task file and writes an HTML report, the author picks, and the session merges. Triggers - "overnight", "while I sleep", "work the backlog for 8h", "run unattended", "night run", "/overnight report", "what did you do last night", "merge the night branches", "resume that branch with option", "overnight on ideas".
+user-invocable: true
+---
+
+# Overnight
+
+The author starts a run, goes to sleep, and in the morning reviews branches.
+Nothing reaches the main branch without the author: the run only ever creates, commits and pushes its own branches.
+
+```
+/loop /overnight 8h            # 8 hours, overnight.workers at a time (workflow.json)
+/loop /overnight 6h 1          # 6 hours, one worker
+/loop /overnight 8h ideas      # 8 hours on the ideas list instead of the backlog
+/loop /overnight 8h both       # both lists, ranked together
+/overnight report              # the morning: read "morning.md" beside this file and follow it
+```
+
+This file is the orchestrator's whole procedure.
+The planner's brief is `planner.md`, the worker's contract is `worker.md`, and the morning is `morning.md`, all beside this file; **the orchestrator never reads the first two**, it points its agents at them.
+Project settings: `.claude/workflow.json` (`main_branch`, `remote`, `overnight.*`) and `.claude/workflow.md` (ranking, worktree setup, human checks, exclusive resources, never).
+
+## Keep the orchestrator's context small
+
+The orchestrator runs for the whole night in one conversation, so it is a dispatcher that moves pointers, and it never holds work.
+
+- **Reports never pass through it.** A worker writes its full report to its task file and ends with one line. The planner writes the queue to a file and ends with one line. Never open a task file during the run; the morning reads them.
+- **Briefs are pointers.** A worker's prompt is its task number, the run directory and the base SHA, and it reads `worker.md` and its queue entry itself.
+- **Heartbeats do not reload this skill.** `ScheduleWakeup`'s prompt is the short literal below, not `/overnight ...`, since a slash command expands this whole file into context on every wake-up.
+- **Read state narrowly.** `run.md` is a few dozen lines; read the queue by its headings alone (`grep '^### ' queue.md`). Quiet every command (`-q`, `--short`, `| tail -3`) and never print a log, a diff or a build's output.
+- **After a compaction**, if this procedure is no longer in context, read this file again before acting.
+
+## Setup checks, said back before the author leaves
+
+- The session must not prompt for permission: one prompt at 01:00 stops the night until morning. Auto mode, or an allowlist covering git, the build and test commands, and `python3 .claude/hooks/verify.py`.
+- The machine must not sleep: on macOS a run starts `caffeinate -i -t <seconds to deadline plus grace>` with `run_in_background`; on Linux `systemd-inhibit --what=idle sleep <seconds>` does the same.
+- `verify.command` in `workflow.json` is set, and the remote accepts pushes (`git push --dry-run <remote> HEAD:refs/heads/<prefix>probe` succeeds).
+- Without `/loop` the run is driven by workers' completion notices alone, so a hung worker stalls it. Say so once, and carry on.
+
+## State
+
+Everything lives in `<repo>/.claude/overnight/<run-id>/` (gitignored), where `<repo>` is the main checkout (the first path `git worktree list` prints) and `<run-id>` is the start time as `YYYY-MM-DD-HHMM`:
+
+- `run.md` - the settings block and the table. The only file the orchestrator reads every wake-up.
+- `queue.md` - the planner's tasks, one `### <n>. <slug> - <source> - <one line>` heading each.
+- `<nn>-<slug>.md` - one per task, written by its worker.
+- `<name>.lock` - a directory per exclusive resource (`workflow.md`); whoever made it holds the resource.
+
+```markdown
+# Overnight run 2026-01-31-2300
+
+status: running            # running | winding-down | finished | interrupted
+started: 1769900400        # date +%s
+deadline: 1769929200
+grace_minutes: 45
+max_task_minutes: 180
+workers: 2
+source: backlog            # backlog | ideas | both; ideas or both only when the author asked for it
+base: 41f1984              # the main branch when the run started
+
+| # | Branch | Outcome | Agent | Worktree | Started | Took |
+|---|---|---|---|---|---|---|
+| 3 | night/fix-dropout | running | a1b2 | .claude/worktrees/agent-a1b2 | 23:02 | |
+```
+
+The table holds what the orchestrator needs and nothing it does not: the one-line results go in the task files, written by the workers.
+
+## Each wake-up, in order
+
+1. **Read the clock** (`date +%s`) and the newest `run.md` with `status: running` or `winding-down`.
+   - None: start one (below).
+   - One this session started: carry on.
+   - One another session started (its workers are not this session's, so it can neither stop nor hear from them): that session died. Commit and push whatever its worktrees hold as `WIP:`, mark it `interrupted`, and start a new run only if the deadline the author asked for is still ahead.
+2. **Collect finished workers** from their one-line results: outcome into the table, and check the branch exists locally and on the remote (`git rev-parse --verify -q`, `git ls-remote <remote> <branch>`) and the task file exists (copied first from the worker's worktree, at the same relative path, when its line ends `report=worktree`). Any of the three missing is `blocked`, with what is missing written into the task file's top line.
+3. **Stop workers past** `max_task_minutes` (`TaskStop`), commit whatever their worktree holds as `WIP: stopped at the time limit`, push, and append `blocked (timeout)` to their task file.
+4. **Remove finished worktrees** once their branch is committed and pushed. A worktree with uncommitted changes is never removed; commit it first, as in step 3.
+5. **Dispatch** while fewer than `workers` are running and the clock is before the deadline: the lowest-numbered queued task, after planning a new queue if none is left.
+6. **Past the deadline**, set `winding-down` and dispatch nothing. Running workers get until deadline plus grace, then step 3.
+7. **Nothing running and nothing allowed to start:** set `finished`, stop the `caffeinate`, and end the loop with `ScheduleWakeup` `stop: true`. The summary is the morning's job, not this session's.
+8. **Otherwise** `ScheduleWakeup` 1800 s with the prompt `Overnight heartbeat for run <run-id>: continue the overnight skill's wake-up procedure.` A worker's completion notice wakes this session sooner anyway.
+
+Write `run.md` after each step that changed it.
+
+## Starting a run
+
+1. `git -C <repo> fetch -q <remote>`; the main branch's SHA on the remote (or locally, with no remote) is `base`, and every branch of the run starts from it.
+2. Check `base` is green: `git -C <repo> worktree add -q --detach <scratchpad>/base-check <base>`, follow `workflow.md`'s "Worktree setup" there, run `python3 .claude/hooks/verify.py` with its output to a file, read only the last line, and remove the worktree. A red base makes its failure the run's only task.
+3. Start `caffeinate`, write `run.md` (`source` from the author's command, `backlog` by default), plan.
+
+## Planning
+
+One `general-purpose` agent, no isolation, with this prompt:
+
+> Read `<repo>/.claude/skills/overnight/planner.md` and follow it. Run directory: `<run-dir>`. Next task number: `<n>`. Branch prefix: `<prefix>`. Unmerged branches: `<git branch -a --no-merged <main>, names only>`. Decisions pending from earlier runs: `<task files whose outcome is needs-decision and not yet answered, by path>`. Source: `<backlog, ideas or both>`.
+
+Then read the headings of `queue.md` and strike any that `planner.md`'s excludes rule out, since a planner tends to return what it was handed: mark it `### ~~...~~ (skipped: why)`.
+
+## Dispatching
+
+One `Agent` call per task, `isolation: "worktree"`, in the background, with this prompt:
+
+> Read `<repo>/.claude/skills/overnight/worker.md` and follow it. Your task is `### <n>.` in `<run-dir>/queue.md`. Run directory: `<run-dir>`. Base: `<sha>`. Your branch: `<prefix><slug>`. Your task file: `<run-dir>/<nn>-<slug>.md`. Stop by: `<HH:MM>`.
+
+Record the agent's id, its worktree and the start time in the table straight away.
+
+## Never
+
+- Merge, rebase or push to the main branch during a run, or check out anything in the main checkout.
+- Ask the author a question mid-run. A worker that needs the author stops; the orchestrator never waits.
+- Delete a branch, worktree or file that the run did not create.
+- Anything in `workflow.md`'s "Never" section, whatever the planner returned.

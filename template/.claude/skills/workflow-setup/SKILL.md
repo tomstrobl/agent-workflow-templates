@@ -1,0 +1,61 @@
+---
+name: workflow-setup
+description: Fit the agent workflow (backlog, bughunt, overnight, literature, ideas, the verify gate and the rules files) to this repository after install.sh has copied it in - read the repo, fill .claude/workflow.json and .claude/workflow.md, write one rules file per subsystem, prove the verify command and the hooks work, and seed the backlog. Run it once per project, and again when the project's shape changes. Triggers - "workflow-setup", "set up the workflow", "fit the skills to this repo", "configure the backlog and overnight skills", "set up bug hunts here".
+user-invocable: true
+---
+
+# Workflow setup
+
+`install.sh` copied generic files; this skill makes them true for this repository.
+Work on a branch (`workflow-setup`), never on the main branch, and end by asking the author to review it.
+Ask the author only what the repository cannot tell you, and ask it all at once (the AskUserQuestion tool, up to four questions), after step 2.
+
+## 1. Read the repository
+
+- `README*`, `CLAUDE.md`, any `docs/` index, the build files (`package.json`, `pyproject.toml`, `Cargo.toml`, `CMakeLists.txt`, `go.mod`, `Makefile`, CI workflows in `.github/workflows/`), and the top two levels of the tree.
+- `git log --oneline | head -50` for the project's commit message style, and `git remote -v` and the default branch (`git symbolic-ref refs/remotes/origin/HEAD`, else `main` or `master`).
+- How the tests run in CI is the best guess for the verify command. A verify command must be **one command, from the repo root, that exits 0 only when everything a reviewer cares about passes**: tests, plus lint and type checks when the project uses them. Prefer the project's own script (`make check`, `npm test`, `just verify`) over a list of tools.
+
+## 2. Decide what you can, and ask the rest
+
+From the repository alone, decide: `project` (the repo's directory name, or its package name), `main_branch`, `remote`, `verify.command`, `verify.watch` and `verify.ignore` (what a change to must be verified: source, tests, build files; never docs alone), the worktree setup, and the bug hunt beats.
+
+**Beats** are the subsystems a hunter takes one at a time: 3 to 10, each a coherent part of the code a person could hold in their head (a module, a layer, a service, the parsers, the CLI), plus `io` (everything read from outside) and `tests` (the checks themselves) when they fit. Name each by a short slug and say which paths it starts from.
+
+Then ask the author, in one call:
+
+- **The ranking rule**: propose the default from `workflow.md` adapted to this project, and offer one or two alternatives that fit what you read (for a library: correctness, then API stability; for an app: what users meet first; for research code: what changes results first).
+- **Human checks**: what an agent cannot judge here (UI, sound, hardware, data only the author has), with your guess first.
+- **Literature**: whether to set up the literature and ideas skills; if yes, the Zotero collection name (default: the project name) and two to seven topics for the vault's folders (propose them).
+- Anything else you could not decide, such as which of two test commands is the real one.
+
+## 3. Write the configuration
+
+- `.claude/workflow.json`: every field above. Keep `_doc` keys.
+- `.claude/workflow.md`: replace every `TODO` with this project's text. Keep each section short and written as instructions to an agent that cannot ask. The "Never" section gets what this repo must protect (generated files, vendored code, data, deploy scripts, anything another tool owns).
+- `.claude/rules/<beat>.md` for each beat whose code has traps worth recording, with a `paths:` front matter listing the beat's globs and a first line saying what the file is for; leave the body as an empty list if nothing is known yet. Delete `.claude/rules/example-topic.md`. A rules file loads itself whenever an agent opens a file its `paths` match, so a mistake found once is not repeated: whenever a person or an agent corrects a mistake, the lesson goes in as one short bullet.
+- If literature is on: `"enabled": true`, the collection, the topics (at most seven), and run `python3 .claude/skills/literature/pipeline/init_vault.py`. Check that `~/Zotero/zotero.sqlite` exists and that a collection of that name exists (`python3 .claude/skills/literature/pipeline/snapshot_zotero.py` from a scratch folder says so); if not, tell the author to create it in Zotero.
+
+## 4. Prove it works
+
+Each of these must be run, and its result said back:
+
+1. `python3 .claude/hooks/verify.py` passes on the unchanged branch, and writes `.claude/state/verify.passed`. If it fails on a clean checkout, that is the backlog's first item, not a reason to weaken the command.
+2. The verify gate refuses when it should: touch a watched file (append a blank line to one, in a scratch commit you then drop, or a new untracked file under a watched path), then run `echo '{"cwd": "'$PWD'", "transcript_path": "/nonexistent"}' | python3 .claude/hooks/verify_gate.py; echo exit=$?` and see `exit=2`; run verify again and see `exit=0`; undo the change.
+3. The merge guard refuses a self-merge: `echo '{"cwd": "'$PWD'", "tool_input": {"command": "git merge '$(git branch --show-current)'"}}' | python3 .claude/hooks/self_merge_guard.py; echo exit=$?` gives `exit=2`, and the same for `git merge some-other-branch` gives `exit=0`.
+4. The worktree setup works: `git worktree add -q --detach <scratchpad>/setup-check HEAD`, follow `workflow.md`'s "Worktree setup" there, run verify there, then `git worktree remove --force <scratchpad>/setup-check`.
+5. If literature is on: `SKIP_CONVERT=1 .claude/skills/literature/pipeline/rebuild.sh` ends with `0 unresolved links` (an empty collection is fine).
+
+## 5. Seed the backlog
+
+Add what you found while reading as backlog items, ranked by the new rule: a failing verify, TODO and FIXME comments that name a real defect, open issues if the author wants them (`gh issue list`), and gaps you can show with a number.
+Each item follows the `backlog` skill's shape; an item without evidence is not added.
+
+## 6. Hand over
+
+Commit on the branch (no agent trailer), and tell the author:
+
+- what you set (the verify command and its time, the beats, the ranking rule) and what you assumed;
+- the results of step 4;
+- how to use it: `/backlog` to see the list, `/loop /bughunt 2h` to fill it, `/loop /overnight 8h` to work it, `/overnight report` in the morning, and for literature `/literature <topic>`;
+- that unattended runs need auto mode or an allowlist, and a remote to push to.
