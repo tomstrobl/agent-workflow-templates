@@ -51,4 +51,7 @@ One commit for the item and its repro programs, in the project's message style, 
 No co-author or agent trailer of any kind, and never set an author email.
 `git push -u <remote> <your branch>`.
 
-**Your final message is one line and nothing else:** `wrote item <N> <branch> entries=<k> reproduced=<r> read-only=<o> dropped=<d> pushed=<yes|no>`.
+**Your final message is one line:** `wrote item <N> <branch> entries=<k> reproduced=<r> read-only=<o> dropped=<d> pushed=<yes|no>`.
+
+**If the harness refuses the write of `writeup.md`** (it may say that subagents should return findings as text), do not try another name or another tool to get round it: put the file's full content in your final message instead, after the one-line result and a line `--- `writeup.md` ---`, and the orchestrator saves it unread.
+Keep it as short as the facts allow, since it then passes through the orchestrator's context.

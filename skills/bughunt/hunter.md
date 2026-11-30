@@ -93,4 +93,8 @@ Repro: `<command>`, and how to build it if that is not obvious.
 Repro programs are throwaways, not tests, and may hard-code paths inside `<repo>`; never your worktree's path, which will not exist tomorrow.
 Keep them small enough that a person fixing the bug reads one in a minute.
 
-**Your final message is one line and nothing else:** `hunted <beat> pass=<n> findings=<k> reproduced=<r> branch=<your branch>`.
+**Your final message is one line:** `hunted <beat> pass=<n> findings=<k> reproduced=<r> branch=<your branch>`.
+
+**If the harness refuses the write of `findings.md`** (it may say that subagents should return findings as text), do not try another name or another tool to get round it: put the file's full content in your final message instead, after the one-line result and a line `--- `findings.md` ---`, and the orchestrator saves it unread.
+Keep it as short as the facts allow, since it then passes through the orchestrator's context.
+The repro programs are code, not a report: keep them committed in your directory either way.
