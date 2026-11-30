@@ -131,6 +131,12 @@ class InstallTest(unittest.TestCase):
         gi = read(self.p.path('.gitignore'))
         self.assertEqual(gi.count('.claude/state/'), 1)
 
+    def test_update_does_not_bring_back_the_example_rule(self):
+        os.remove(self.p.path('.claude/rules/example-topic.md'))
+        self.p.write('.claude/rules/core.md', '---\npaths:\n  - "src/*"\n---\n')
+        run(['sh', os.path.join(ROOT, 'install.sh'), self.p.dir, '--update'], ROOT)
+        self.assertFalse(os.path.exists(self.p.path('.claude/rules/example-topic.md')))
+
     def test_no_brainrot_left(self):
         r = run(['grep', '-rIil', 'brainrot', 'template', 'install.sh', 'README.md'], ROOT, check=False)
         self.assertEqual(r.stdout.strip(), '', 'project-specific words left in: ' + r.stdout)

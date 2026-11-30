@@ -28,6 +28,11 @@ owned() {
 cd "$SRC"
 for f in $(find .claude -type f ! -name .DS_Store | sed 's|^\./||' | sort); do
   [ "$f" = ".claude/settings.json" ] && continue
+  # The example rule is only a start: never bring it back into a project that has rules of its own.
+  if [ "$f" = ".claude/rules/example-topic.md" ] && [ ! -e "$DST/$f" ] && [ -d "$DST/.claude/rules" ] \
+     && [ -n "$(ls -A "$DST/.claude/rules" 2>/dev/null)" ]; then
+    kept=$((kept + 1)); continue
+  fi
   if [ ! -e "$DST/$f" ]; then
     mkdir -p "$DST/$(dirname "$f")"; cp -p "$f" "$DST/$f"; copied=$((copied + 1))
   elif [ $UPDATE = 1 ] && ! owned "$f" && ! cmp -s "$f" "$DST/$f"; then
