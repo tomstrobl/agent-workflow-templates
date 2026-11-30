@@ -23,6 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES = os.path.join(ROOT, "templates")
 IGNORED = [".claude/state/", ".claude/overnight/", ".claude/bughunt/", ".claude/worktrees/",
            ".claude/settings.local.json"]
+TRACKED = [".claude/workflow.json", ".claude/workflow.md", ".claude/backlog/backlog.md", ".claude/ideas/items/x.md",
+           ".claude/rules/x.md", "CLAUDE.md"]
 OLD_COPIES = [".claude/skills/backlog/SKILL.md", ".claude/skills/overnight/SKILL.md", ".claude/skills/bughunt/SKILL.md",
               ".claude/hooks/verify_gate.py", ".claude/hooks/verify.py"]
 
@@ -36,6 +38,17 @@ def main():
         print(f"workflow-init: {start} is not in a git repository (run git init first)", file=sys.stderr)
         return 1
     top = r.stdout.strip()
+    # A worktree is a fresh checkout: a file git ignores is missing in it, so an agent there would
+    # find no settings, no backlog and no rules, and the verify gate would let every stop through.
+    r = subprocess.run(["git", "check-ignore", "--no-index", *TRACKED], cwd=top, capture_output=True, text=True)
+    ignored = [os.path.dirname(p) + "/" if p.endswith("/x.md") else p for p in r.stdout.splitlines()]
+    if ignored:
+        print("workflow-init: this repository's ignore rules hide " + ", ".join(ignored) + ".\n"
+              "These files must be committed, since every agent works in a fresh worktree that holds only what git tracks.\n"
+              "Change the rule first (`git check-ignore -v " + ignored[0] + "` names it): to keep the rest of .claude/ ignored,\n"
+              "replace `.claude/` by `.claude/*` and add `!.claude/workflow.json`, `!.claude/workflow.md`, `!.claude/backlog/`,\n"
+              "`!.claude/ideas/` and `!.claude/rules/` below it. Nothing was created.", file=sys.stderr)
+        return 1
     made, kept = [], []
 
     def place(src, dst):

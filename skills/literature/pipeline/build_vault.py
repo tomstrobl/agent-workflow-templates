@@ -6,15 +6,17 @@ Run from the state directory (the vault's .generator/), after the other steps:
 Reads zotero.json, oa_zot.json, repo_cited.json, oa_repo.json, ext2.json,
 oa_stubs.json, pdf_edges.json, topics.json and fulltext/<KEY>.md.
 Replaces only the folders it owns (the topic folders in topics.json and the hub
-folder), and refuses to if a note in them was edited since the last build.
+folder), and refuses to if a note in them was edited since the last build, or if
+they hold notes before the first build (notes this builder did not write).
 """
-import collections, html, json, os, re, shutil, sys, time, unicodedata
+import collections, html, json, re, shutil, sys, time, unicodedata
 from pathlib import Path
+
+from config import NOTE, PROJECT, REPO
+from oa import STANDARD
 
 VAULT = Path(sys.argv[1])
 FORCE = '--force' in sys.argv
-from config import NOTE, PROJECT, REPO
-from oa import STANDARD
 
 z = json.load(open('zotero.json')); oz = json.load(open('oa_zot.json'))
 rc = json.load(open('repo_cited.json')); orr = json.load(open('oa_repo.json'))
@@ -182,6 +184,13 @@ def yaml_s(x): return json.dumps(x, ensure_ascii=False)
 # --- guard: never overwrite a note the author edited ------------------------------
 owned = [VAULT / f for f in FOLDERS + [HUB]]
 stamp = Path('last_build')
+if not stamp.exists() and not FORCE:
+    # No build was made yet, so every note in these folders is somebody's own.
+    foreign = [p for d in owned if d.exists() for p in d.rglob('*.md')]
+    if foreign:
+        sys.exit('refusing to build: these folders already hold notes this builder did not write, and a build replaces\n'
+                 'the folders whole (move the notes out, rename the topics in topics.json, or pass --force to delete them):\n  ' +
+                 '\n  '.join(str(p.relative_to(VAULT)) for p in foreign[:20]))
 if stamp.exists() and not FORCE:
     t0 = stamp.stat().st_mtime
     edited = [p for d in owned if d.exists() for p in d.rglob('*.md') if p.stat().st_mtime > t0 + 2]
@@ -239,7 +248,7 @@ for v, w in W.items():
         if not items: return []
         return [f'## {title}', ''] + [
             f'- [[{names[t]}]]' + (' (found in the PDF\'s references)' if src == {'PDF'} else '')
-            for t, src in sorted(items, key=lambda x: names[x[0]])] + ['']
+            for t, src in sorted(items, key=lambda item: names[item[0]])] + ['']
     b += lst('Cites', cites[v]) + lst('Cited by', citedby[v])
     if w['cited_in']:
         b += [f'## Used in {PROJECT}', ''] + [f'- [[{hubname(d)}]]' for d in sorted(w['cited_in'])] + ['']

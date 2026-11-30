@@ -19,7 +19,7 @@ Settings are in `.claude/workflow.json` under `literature` (collection, vault, d
 | The papers | the author's Zotero library, collection `literature.zotero_collection`; reads come from the database copy (`snapshot_zotero.py`) or Zotero's local API on port 23119, writes go through `zotero-cli` |
 | `zotero-cli` | the command of the `zotero-mcp-server` package (`uv tool install zotero-mcp-server`); it writes through Zotero's local API with a key from `zotero-mcp authorize-local`, so it needs Zotero open and nothing in the cloud |
 | The documents | `literature.docs_dir` in the repo, one `<topic>.md` per topic: what each paper shows and what it means for this code |
-| The vault | `literature.vault`, a folder of Markdown notes (made for ZenNotes; Obsidian reads it too). Every note in its topic folders and its hub folder is generated, and the builder refuses to overwrite one that was edited |
+| The vault | `literature.vault`, a folder of Markdown notes (made for ZenNotes; Obsidian reads it too), on this machine only, like the Zotero library: one author, one machine. Every note in its topic folders and its hub folder is generated; the builder replaces those folders whole, and refuses to when a note was edited or when a first build finds notes already there |
 | The vault's state | its `.generator/` folder: `topics.json` (which folder each Zotero item goes in, and regex rules for the rest), `repo_cited.json` (works the repo cites that are not in Zotero), `oa_cache.json`, `fulltext/<KEY>.md`, the last snapshot of Zotero. Not in git, and not to be deleted |
 | The pipeline | `${CLAUDE_SKILL_DIR}/pipeline/`, written `<pipeline>` below; every script says what it reads and writes in its first lines, and `config.py` reads the settings |
 | The PDF converter | a Python 3.11 to 3.13 venv at `~/.cache/claude-workflow/literature-venv`, made by `pipeline/setup_venv.sh`, shared by every project |
@@ -33,6 +33,7 @@ Batch these into as few asks as possible, and say exactly which click each is.
 - **Zotero open**: every write goes through it, and the scripts stop with a message when it is not.
 - **`zotero-mcp authorize-local`**, once per machine, answered with Always Allow in Zotero; only when a write fails for want of a key.
 - **The institution's VPN**, for publisher access by network address.
+- **A yes to fetching from publishers**, once per run, before step 4's browser part: the author's licence must allow it. Publishers forbid systematic downloading and can block a whole institution for it, so the agent fetches only the papers of this run, one at a time with a pause between them, and stops at that publisher at the first refusal, human check or rate limit.
 - **Find Available PDF** on the new items in Zotero (select them by the run's tag, right-click); with the VPN on it finds most.
 - **Chrome's automatic downloads**, per site, under Settings, Privacy and security, Site settings, Additional permissions, Automatic downloads. Chrome lets a site download one file automatically and then silently blocks the rest.
 - **A "confirm you are human" box**: never ticked by an agent.
@@ -76,6 +77,7 @@ After each publisher, list `~/Downloads`: a blocked download fails silently.
 Then `python3 <pipeline>/snapshot_zotero.py && python3 <pipeline>/verify_downloads.py` checks every file is a PDF whose first pages carry its item's title; then `python3 <pipeline>/attach_zotpdfs.py` attaches each one, and `zotero_missing_pdfs.py` again confirms the count.
 Report what stayed out of reach, and why, by category: not subscribed, not digitised, a whole book, a dataset with no PDF.
 Nothing is downloaded from a source that is not the publisher, the author's own repository or an open archive.
+More than about twenty papers from one publisher in a run is the author's to fetch, not the agent's.
 
 ### 5. Write the document section
 
@@ -91,7 +93,8 @@ The vault comes before the ideas, because an idea's weight is read from it: a pa
 Its vault check must read 0 unresolved links and no tags but `missing` and `inferred`.
 New Zotero items not in `topics.json` are placed by its rules and listed: assign them there.
 A work the repo cites that is not in Zotero goes into `repo_cited.json` (fields: `authors`, `year`, `title`, `venue`, `doi`, `type`, `cited_in` (list of repo paths), `what_for`, `confidence`, and `topic`; `merge_doi` or `merge_zotero_key` when the repo names a work that is in Zotero under another title).
-If the builder refuses because a note was edited, tell the author which; `FORCE=1 rebuild.sh` overwrites only once they agree.
+If the builder refuses because a note was edited, or because a first build found notes it did not write in a topic folder or the hub folder, tell the author which; `FORCE=1 rebuild.sh` deletes them only once they agree.
+A lookup that got no answer (no network, a rate limit) is not cached and is said at the end of the step: run the rebuild again before trusting a "not in OpenAlex".
 Topics stay within seven folders (the graph has eight colours and the hub folder takes one); widen an existing folder's name rather than add an eighth.
 
 ### 7. Write the ideas

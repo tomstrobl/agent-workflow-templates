@@ -34,8 +34,10 @@ The orchestrator runs for the whole night in one conversation, so it is a dispat
 ## Setup checks, said back before the author leaves
 
 - The session must not prompt for permission: one prompt at 01:00 stops the night until morning. Auto mode, or an allowlist covering git, the build and test commands, and `workflow-verify`.
-- The machine must not sleep: on macOS a run starts `caffeinate -i -t <seconds to deadline plus grace>` with `run_in_background`; on Linux `systemd-inhibit --what=idle sleep <seconds>` does the same.
+- The machine must not sleep: on macOS a run starts `caffeinate -i -t <seconds to deadline plus grace>` with `run_in_background`; on Linux `systemd-inhibit --what=idle sleep <seconds>` does the same. A laptop on battery with its lid closed sleeps anyway.
 - `verify.command` in `workflow.json` is set, and the remote accepts pushes (`git push --dry-run <remote> HEAD:refs/heads/<prefix>probe` succeeds).
+- The main branch on the remote holds the workflow's files (`git cat-file -e <remote>/<main>:.claude/workflow.json` and the same for `.claude/workflow.md`, after a fetch): every worker starts from that commit in a fresh worktree, so a `workflow-setup` branch that is not merged and pushed yet stops the run here, with that said.
+- A run ends early when the account's usage limit is reached: workers stop where they are, and the next `/agent-workflow:overnight` start finds the run dead and pushes what its worktrees hold as `WIP:`. Say so once; fewer workers make the limit last longer.
 - Without `/loop` the run is driven by workers' completion notices alone, so a hung worker stalls it. Say so once, and carry on.
 
 ## State
@@ -52,6 +54,7 @@ Everything lives in `<repo>/.claude/overnight/<run-id>/` (gitignored), where `<r
 
 status: running            # running | winding-down | finished | interrupted
 started: 1769900400        # date +%s
+heartbeat: 1769900400      # date +%s at the last wake-up; how another session tells a live run from a dead one
 deadline: 1769929200
 grace_minutes: 45
 max_task_minutes: 180
@@ -70,8 +73,9 @@ The table holds what the orchestrator needs and nothing it does not: the one-lin
 
 1. **Read the clock** (`date +%s`) and the newest `run.md` with `status: running` or `winding-down`.
    - None: start one (below).
-   - One this session started: carry on.
-   - One another session started (its workers are not this session's, so it can neither stop nor hear from them): that session died. Commit and push whatever its worktrees hold as `WIP:`, mark it `interrupted`, and start a new run only if the deadline the author asked for is still ahead.
+   - One this session started: carry on, and write the clock into `heartbeat`. It is this session's when the message that woke it is the heartbeat below naming that run id, or a completion notice from a worker in its table; a compaction does not change that.
+   - One another session started, with a `heartbeat` less than 75 minutes old: it is live, and its worktrees hold work in progress. Tell the author that run `<run-id>` is running in another session, start nothing, touch nothing of it, and stop.
+   - One another session started, with an older `heartbeat` or none (its workers are not this session's, so it can neither stop nor hear from them): that session died. Commit and push whatever its worktrees hold as `WIP:`, mark it `interrupted`, and start a new run only if the deadline the author asked for is still ahead.
 2. **Collect finished workers** from their one-line results (a result ending `report=inline` carries the task file after a `--- the task file ---` line: save that text verbatim to the task file with one heredoc, unread): outcome into the table, and check the branch exists locally and on the remote (`git rev-parse --verify -q`, `git ls-remote <remote> <branch>`) and the task file exists (copied first from the worker's worktree, at the same relative path; the harness refuses a worktree agent's writes to the run directory, so it is always there). Any of the three missing is `blocked`, with what is missing written into the task file's top line.
 3. **Stop workers past** `max_task_minutes` (`TaskStop`), commit whatever their worktree holds as `WIP: stopped at the time limit`, push, and append `blocked (timeout)` to their task file.
 4. **Remove finished worktrees** once their branch is committed and pushed: `git worktree remove -f -f <worktree>` (the harness locks its worktrees, so one `-f` is not enough). A worktree with uncommitted changes is never removed; commit it first, as in step 3. Then delete the local `worktree-agent-<id>` branch the harness made for it, if it exists (`git rev-parse --verify -q worktree-agent-<id>` first; often there is none), with `git branch -D`, after checking that its tip is the base or is contained in the task's branch (`git merge-base --is-ancestor <it> <task branch>`); the run made it, so it is the run's to remove.

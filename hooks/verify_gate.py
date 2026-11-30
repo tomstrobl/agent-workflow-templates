@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Stop hook: do not finish a turn after changing what verify tests until verify has passed since.
+"""Stop and SubagentStop hook: do not finish a turn after changing what verify tests until verify has passed since.
+
+It runs for the main session (Stop) and for every subagent (SubagentStop), so an overnight
+worker in its worktree is held to verify by the harness, not only by its brief.
 
 A turn may end when no watched file changed during this session, or when
 `.claude/state/verify.passed` (written by workflow-verify) records a passing run that
@@ -73,13 +76,15 @@ def changed_files(top, since, main_branch, remote):
     return split(tracked) | split(untracked), split(untracked)
 
 
-def session_start(transcript_path):
-    """When this session began, or 0 if unknown.
+def session_start(transcript_path, recorded=None):
+    """When this session (or this subagent) began, or 0 if unknown.
 
-    The first timestamp in the transcript, which every platform has; else the
-    transcript's creation time where the platform records one (macOS, BSD,
-    Windows). Never its change time: that moves with every message, so a gate
-    reading it would charge nothing and never refuse (Linux has no other).
+    The first timestamp in the transcript; else the time session_start.py recorded
+    when the session began (`recorded`, a file holding it), which does not depend on
+    the transcript's undocumented shape; else the transcript's creation time where
+    the platform records one (macOS, BSD, Windows). Never its change time: that
+    moves with every message, so a gate reading it would charge nothing and never
+    refuse (Linux has no other).
     """
     try:
         with open(transcript_path, encoding="utf-8", errors="replace") as f:
@@ -93,9 +98,24 @@ def session_start(transcript_path):
     except (OSError, TypeError, ValueError):
         pass
     try:
+        with open(recorded) as f:
+            return float(f.read().strip())
+    except (OSError, TypeError, ValueError):
+        pass
+    try:
         return float(os.stat(transcript_path).st_birthtime)
     except (OSError, TypeError, AttributeError):
         return 0.0
+
+
+def started_file(cwd, session_id):
+    """Where session_start.py records when a session began: in the main checkout's state folder,
+    which every worktree of the repository shares the path to."""
+    common = git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not common or not session_id:
+        return None
+    name = "".join(c for c in str(session_id) if c.isalnum() or c in "-_")
+    return os.path.join(os.path.dirname(common), ".claude", "state", "sessions", name)
 
 
 def mtime(path):
@@ -137,7 +157,11 @@ def refusal(data):
         return (any(fnmatch.fnmatchcase(path, p) for p in watch)
                 and not any(fnmatch.fnmatchcase(path, p) for p in ignore))
 
-    since = session_start(data.get("transcript_path"))
+    # A subagent's own transcript says when it began; the session's would charge it the session's edits.
+    if data.get("agent_transcript_path"):
+        since = session_start(data["agent_transcript_path"])
+    else:
+        since = session_start(data.get("transcript_path"), started_file(cwd, data.get("session_id")))
     record = os.path.join(top, ".claude", "state", "verify.passed")
     try:
         with open(record) as f:

@@ -52,7 +52,7 @@ def simple_commands(command):
             continue
         words = []
         skip_next = False
-        for i, token in enumerate(tokens):
+        for token in tokens:
             if skip_next:
                 skip_next = False
                 continue

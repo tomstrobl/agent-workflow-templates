@@ -30,7 +30,7 @@ REPO = _repo()
 try:
     _cfg = json.load(open(REPO / '.claude' / 'workflow.json'))
 except (OSError, ValueError) as e:
-    raise SystemExit(f'cannot read {REPO}/.claude/workflow.json: {e}')
+    raise SystemExit(f'cannot read {REPO}/.claude/workflow.json: {e}') from None
 
 PROJECT = _cfg.get('project') or REPO.name
 _lit = _cfg.get('literature', {})

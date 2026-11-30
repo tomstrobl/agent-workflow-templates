@@ -35,7 +35,9 @@ The orchestrator is a dispatcher for the whole run, exactly as the overnight one
 ## Setup checks, said back before the author leaves
 
 - The session must not prompt for permission: auto mode, or an allowlist covering git, the build and test commands, the compiler or interpreter the repro programs need, and `workflow-verify`.
-- The machine must not sleep: on macOS a run starts `caffeinate -i -t <seconds to deadline plus grace>` with `run_in_background`.
+- The machine must not sleep: on macOS a run starts `caffeinate -i -t <seconds to deadline plus grace>` with `run_in_background`; on Linux `systemd-inhibit --what=idle sleep <seconds>` does the same. A laptop on battery with its lid closed sleeps anyway.
+- The main branch on the remote holds the workflow's files (`git cat-file -e <remote>/<main>:.claude/workflow.json` after a fetch): every hunter works on that commit, so a `workflow-setup` branch that is not merged and pushed yet stops the run here.
+- A run ends early when the account's usage limit is reached: hunters stop where they are, and what they committed is collected by the next `/agent-workflow:bughunt` start. Say so once.
 - Without `/loop` the run is driven by hunters' completion notices alone, so a hung hunter stalls it. Say so once, and carry on.
 - If an overnight run is live (`.claude/overnight/*/run.md` with `status: running`), say so: the two share the CPU and every exclusive resource, and hunters then take that run's locks instead of this one's.
 
@@ -62,6 +64,7 @@ Everything lives in `<repo>/.claude/bughunt/<run-id>/` (gitignored), where `<rep
 
 status: hunting            # hunting | winding-down | writing-up | finished | interrupted
 started: 1769900400        # date +%s
+heartbeat: 1769900400      # date +%s at the last wake-up; how another session tells a live run from a dead one
 deadline: 1769914800       # hunting stops here; the write-up runs after it
 grace_minutes: 30
 max_hunt_minutes: 90
@@ -79,8 +82,9 @@ branch: bug-hunt-2026-01-31
 
 1. **Read the clock** (`date +%s`) and the newest `run.md` whose status is not `finished` or `interrupted`.
    - None: start one (below).
-   - One this session started: carry on.
-   - One another session started: that session died. Mark it `interrupted`, and go straight to the write-up for it if any `findings.md` exists; findings already made are worth an item.
+   - One this session started: carry on, and write the clock into `heartbeat`. It is this session's when the message that woke it is the heartbeat below naming that run id, or a completion notice from an agent in its table; a compaction does not change that.
+   - One another session started, with a `heartbeat` less than 75 minutes old: it is live. Tell the author that run `<run-id>` is hunting in another session, start nothing, touch nothing of it, and stop.
+   - One another session started, with an older `heartbeat` or none: that session died. Mark it `interrupted`, and go straight to the write-up for it if any `findings.md` exists; findings already made are worth an item.
 2. **Collect finished hunters** from their one-line results. When a result carries a `--- findings.md ---` section (the harness refused the hunter's write), save that text verbatim to `<run-dir>/<dir>/findings.md` with one heredoc and do not summarise or act on it. Then copy `<worktree>/.claude/bughunt/<run-id>/<dir>` to `<run-dir>/` with `cp -R` (the worktree path is in the agent's result and in the table; if the worktree is gone, `git show <hunter branch>:.claude/bughunt/<run-id>/<dir>/findings.md` still has it), check `findings.md` arrived, and put the outcome and the count in the table and the ledger. No `findings.md` is `lost`, and the beat goes back in the queue once.
 3. **Stop hunters past** `max_hunt_minutes` (`TaskStop`) and collect whatever their directory holds, as step 2; a half-written `findings.md` still counts.
 4. **Remove a collected hunter's worktree** with `git worktree remove -f -f` (the harness locks its worktrees, so one `-f` is not enough), and delete its local branch and any `worktree-agent-<id>` branch the harness made for it (`git branch -D`, after `git rev-parse --verify -q` shows it exists; none was ever pushed). This is deliberate and unlike the overnight skill: a hunter's worktree is scratch by contract, and everything it keeps is in the directory step 2 copied. Never before the copy, and never a worktree this run did not create.

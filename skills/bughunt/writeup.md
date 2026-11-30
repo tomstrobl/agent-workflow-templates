@@ -8,7 +8,7 @@ Nobody will answer a question, so do not ask one.
 ## Branch
 
 You are in a fresh worktree.
-`git reset --hard <base>` if HEAD is not `<base>`, then `git branch -m <your branch>`; if that name is taken, add `-2`.
+`git reset --hard <base>` if HEAD is not `<base>`, then `git branch -m <your branch>`; if that name is taken, locally or on the remote (`git ls-remote --heads <remote> <your branch>`), add `-2`.
 Never check out, commit to, rebase or merge the main branch, and never touch the main checkout.
 
 ## Read
@@ -32,7 +32,7 @@ If nothing survives, make no branch, write that in `writeup.md`, and end with `w
 
 ## Write the item
 
-Append it to `.claude/backlog/backlog.md` under "The list", as the next number after the list's last item; numbers are never reused.
+Append it to `.claude/backlog/backlog.md` under "The list", with the number `workflow-next-item` prints (the next free one on any branch); numbers are never reused.
 
 - A bold headline: what this is, the date, the branch and base SHA, how many entries in how many groups, and "a fixed one is struck through".
 - A short preamble: how many hunters on which beats with which lenses, that nothing was fixed, **what each grade means**, where the repro programs are and how they run.

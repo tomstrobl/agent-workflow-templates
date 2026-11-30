@@ -1,0 +1,9 @@
+# Lint for the plugin's Python: the hooks, the commands in bin/, the literature pipeline and the tests.
+extend-include = ["bin/workflow-*"]
+
+[lint]
+select = ["E", "F", "W", "B"]
+# The pipeline scripts are short data transforms written densely on purpose (one statement
+# per idea, several per line, long SQL and prose strings), so the layout rules are off; every rule about a
+# mistake (unused names, undefined names, shadowing, bare excepts) stays on.
+ignore = ["E501", "E401", "E701", "E702", "E731", "E741"]

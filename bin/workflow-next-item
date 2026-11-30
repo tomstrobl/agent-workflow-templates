@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Print the number a new backlog item takes: one more than the highest in use anywhere.
+
+    workflow-next-item          # from the repo or a worktree
+
+Items are added on branches (a bug hunt's, a session's), and each used to take "the
+number after the list's last" from its own copy of the list, so two branches open at once
+took the same number. This reads `.claude/backlog/backlog.md` in the working tree and on
+every local and remote branch, and the closed items' file names, and answers for all of them.
+"""
+
+import os
+import re
+import subprocess
+import sys
+
+LIST = ".claude/backlog/backlog.md"
+ITEM = re.compile(r"^(\d+)\. ", re.M)
+
+
+def git(top, *args):
+    r = subprocess.run(["git", *args], cwd=top, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else ""
+
+
+def main():
+    top = git(os.getcwd(), "rev-parse", "--show-toplevel").strip()
+    if not top:
+        print("workflow-next-item: not in a git repository", file=sys.stderr)
+        return 1
+    texts = []
+    try:
+        with open(os.path.join(top, LIST), encoding="utf-8") as f:
+            texts.append(f.read())
+    except OSError:
+        pass
+    names = os.listdir(os.path.join(top, ".claude/backlog/closed")) if os.path.isdir(
+        os.path.join(top, ".claude/backlog/closed")) else []
+    seen = set()
+    for line in git(top, "for-each-ref", "--format=%(objectname) %(refname)", "refs/heads", "refs/remotes").splitlines():
+        commit, _, ref = line.partition(" ")
+        if commit in seen:
+            continue
+        seen.add(commit)
+        texts.append(git(top, "show", f"{commit}:{LIST}"))
+        names += git(top, "ls-tree", "--name-only", f"{commit}:.claude/backlog/closed").splitlines()
+    numbers = [int(n) for text in texts for n in ITEM.findall(text)]
+    numbers += [int(m.group(1)) for m in (re.match(r"item-(\d+)", n) for n in names) if m]
+    print(max(numbers, default=0) + 1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

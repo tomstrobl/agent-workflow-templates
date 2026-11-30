@@ -152,12 +152,61 @@ class InitTest(unittest.TestCase):
         run([sys.executable, INIT, '--update'], self.p.dir)
         self.assertFalse(os.path.exists(self.p.path('.claude/rules/example-topic.md')))
 
+    def test_refuses_when_git_ignores_the_project_files(self):
+        # A fresh worktree holds only what git tracks, so ignored settings would be missing in it.
+        d = tempfile.mkdtemp()
+        try:
+            run(['git', 'init', '-q', '-b', 'main'], d)
+            with open(os.path.join(d, '.gitignore'), 'w') as f:
+                f.write('.claude/\n')
+            r = run([sys.executable, INIT], d, check=False)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn('.claude/workflow.json', r.stderr)
+            self.assertFalse(os.path.exists(os.path.join(d, '.claude')))
+            self.assertFalse(os.path.exists(os.path.join(d, 'CLAUDE.md')))
+            # The rule the message proposes is accepted.
+            with open(os.path.join(d, '.gitignore'), 'w') as f:
+                f.write('.claude/*\n!.claude/workflow.json\n!.claude/workflow.md\n!.claude/backlog/\n'
+                        '!.claude/ideas/\n!.claude/rules/\n')
+            run([sys.executable, INIT], d)
+            run(['git', 'add', '-A'], d)
+            self.assertIn('.claude/backlog/backlog.md', run(['git', 'ls-files'], d).stdout)
+            self.assertNotIn('.claude/state', run(['git', 'ls-files'], d).stdout)
+        finally:
+            shutil.rmtree(d)
+
     def test_refuses_outside_git(self):
         d = tempfile.mkdtemp()
         try:
             self.assertEqual(run([sys.executable, INIT, d], d, check=False).returncode, 1)
         finally:
             shutil.rmtree(d)
+
+
+class NextItemTest(unittest.TestCase):
+    def setUp(self):
+        self.p = Project()
+
+    def tearDown(self):
+        self.p.close()
+
+    def next(self):
+        return run([sys.executable, os.path.join(ROOT, 'bin', 'workflow-next-item')], self.p.dir).stdout.strip()
+
+    def test_counts_every_branch_and_the_closed_folder(self):
+        self.assertEqual(self.next(), '1')
+        backlog = read(self.p.path('.claude/backlog/backlog.md'))
+        # An item added on another branch, which this checkout's list does not show.
+        self.p.git('checkout', '-q', '-b', 'bug-hunt-x')
+        self.p.write('.claude/backlog/backlog.md', backlog + '\n1. **a**\n   1. not an item\n\n2. **b**\n')
+        self.p.git('commit', '-qam', 'item')
+        self.p.git('checkout', '-q', 'main')
+        self.assertEqual(self.next(), '3')
+        # An uncommitted item here, and a closed one whose text moved out of the list.
+        self.p.write('.claude/backlog/backlog.md', backlog + '\n4. **c**\n')
+        self.assertEqual(self.next(), '5')
+        self.p.write('.claude/backlog/closed/item-09.md', 'x\n')
+        self.assertEqual(self.next(), '10')
 
 
 class PluginTest(unittest.TestCase):
@@ -246,6 +295,50 @@ class VerifyGateTest(unittest.TestCase):
         with open(t, 'a') as f:
             f.write(json.dumps({'type': 'assistant', 'timestamp': '2099-01-01T00:00:00.000Z'}) + '\n')
         self.assertEqual(self.p.hook('verify_gate.py', self.payload(t))[0], 2)
+
+    def test_subagent_is_charged_from_its_own_start(self):
+        # SubagentStop carries the session's transcript and the subagent's own; the subagent began later,
+        # and the session's edits before that are not its own.
+        session = self.p.transcript()
+        self.p.write('src/calc.py', 'def add(a, b):\n    return a + b  # the session edit\n')
+        agent = self.p.transcript()
+        payload = dict(self.payload(session), agent_transcript_path=agent)
+        self.assertEqual(self.p.hook('verify_gate.py', payload)[0], 0)
+        self.p.write('src/new.py', 'X = 1\n')
+        self.assertEqual(self.p.hook('verify_gate.py', payload)[0], 2)
+        self.assertEqual(self.p.hook('verify_gate.py', dict(payload, stop_hook_active=True))[0], 0)
+
+    def test_recorded_start_stands_in_for_a_transcript_without_times(self):
+        t = os.path.join(self.p.tmp, 'plain.jsonl')
+        with open(t, 'w') as f:
+            f.write(json.dumps({'type': 'user'}) + '\n')
+        time.sleep(1.1)
+        self.p.write('src/calc.py', 'def add(a, b):\n    return a + b  # before the session\n')
+        time.sleep(1.1)
+        start = {'cwd': self.p.dir, 'session_id': 'abc-123', 'source': 'startup'}
+        self.assertEqual(self.p.hook('session_start.py', start)[0], 0)
+        record = self.p.path('.claude/state/sessions/abc-123')
+        began = read(record)
+        payload = dict(self.payload(t), session_id='abc-123')
+        self.assertEqual(self.p.hook('verify_gate.py', payload)[0], 0)
+        time.sleep(1.1)
+        self.p.write('src/new.py', 'X = 1\n')
+        self.assertEqual(self.p.hook('verify_gate.py', payload)[0], 2)
+        # A resume or a compaction runs the hook again and must not move the time.
+        self.p.hook('session_start.py', dict(start, source='compact'))
+        self.assertEqual(read(record), began)
+        self.assertEqual(self.p.git('status', '--short', '--', '.claude'), '')
+
+    def test_session_start_leaves_other_projects_alone(self):
+        d = tempfile.mkdtemp()
+        try:
+            run(['git', 'init', '-q'], d)
+            r = run([sys.executable, os.path.join(HOOKS, 'session_start.py')], d,
+                    stdin=json.dumps({'cwd': d, 'session_id': 's'}))
+            self.assertEqual(os.listdir(d), ['.git'])
+            self.assertEqual(r.stdout + r.stderr, '')
+        finally:
+            shutil.rmtree(d)
 
     def test_failing_verify_removes_the_record(self):
         t = self.p.transcript()
@@ -403,6 +496,34 @@ class LiteratureTest(unittest.TestCase):
         r = self.py('build_vault.py', self.vault, check=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn('refusing to rebuild', r.stderr)
+
+    def test_first_build_keeps_notes_it_did_not_write(self):
+        # A vault setting that points at somebody's own notes: the first build has no stamp to compare with.
+        run([sys.executable, os.path.join(self.pipe, 'init_vault.py')], self.p.dir)
+        self.fixtures()
+        own = os.path.join(self.vault, 'Methods', 'my own note.md')
+        os.makedirs(os.path.dirname(own))
+        with open(own, 'w') as f:
+            f.write('mine\n')
+        self.py('pdf_citations.py')
+        r = self.py('build_vault.py', self.vault, check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn('my own note.md', r.stderr)
+        self.assertEqual(read(own), 'mine\n')
+        self.py('build_vault.py', self.vault, '--force')
+        self.assertFalse(os.path.exists(own))
+
+    def test_failed_lookup_is_not_cached_as_a_miss(self):
+        d = tempfile.mkdtemp()
+        code = ('import sys, json; sys.path.insert(0, sys.argv[1]); import oa; oa.time.sleep = lambda s: None\n'
+                'print(oa.get("http://127.0.0.1:9/nothing-listens-here")); oa.save(); print(json.dumps(oa.cache))')
+        try:
+            r = run([sys.executable, '-c', code, self.pipe], d)
+            self.assertEqual(r.stdout.split('\n')[0], 'None')
+            self.assertIn('1 lookups got no answer', r.stdout)
+            self.assertEqual(load(os.path.join(d, 'oa_cache.json')), {})
+        finally:
+            shutil.rmtree(d)
 
     def test_standards_and_venues(self):
         run([sys.executable, os.path.join(self.pipe, 'init_vault.py')], self.p.dir)

@@ -8,25 +8,32 @@ import difflib, json, os, re, time, urllib.error, urllib.parse, urllib.request
 UA = {'User-Agent': 'literature-graph-builder/1.0'}
 CACHE = 'oa_cache.json'
 cache = json.load(open(CACHE)) if os.path.exists(CACHE) else {}
+failed = []  # lookups that got no answer this run
 SEL = 'id,doi,title,display_name,publication_year,cited_by_count,referenced_works,authorships,primary_location,type,abstract_inverted_index'
 
 
 def get(url):
+    """The JSON at `url`, or None. Only an answer is cached: a record, or a 404 (the work is not there).
+    A lookup that failed (no network, a rate limit, a server error) returns None uncached, so the next run asks again."""
     if url in cache: return cache[url]
-    r = None
     for i in range(4):
         try:
-            r = json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30)); break
+            r = json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=30))
         except urllib.error.HTTPError as e:
-            if e.code == 404: break
-            time.sleep(2 * (i + 1))
+            if e.code != 404:
+                time.sleep(2 * (i + 1)); continue
+            r = None
         except Exception:
-            time.sleep(2 * (i + 1))
-    cache[url] = r; time.sleep(0.12)
-    return r
+            time.sleep(2 * (i + 1)); continue
+        cache[url] = r; time.sleep(0.12)
+        return r
+    failed.append(url)
+    return None
 
 
-def save(): json.dump(cache, open(CACHE, 'w'))
+def save():
+    json.dump(cache, open(CACHE, 'w'))
+    if failed: print(f'warning: {len(failed)} lookups got no answer (network, rate limit); they are not cached, so run again')
 def norm(t): return re.sub(r'[^a-z0-9 ]', '', (t or '').lower().replace('-', ' '))
 def sim(a, b): return difflib.SequenceMatcher(None, norm(a), norm(b)).ratio()
 
