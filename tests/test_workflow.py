@@ -116,7 +116,8 @@ class InitTest(unittest.TestCase):
         self.assertFalse(os.path.exists(self.p.path('.claude/skills')), 'skills belong to the plugin')
         self.assertFalse(os.path.exists(self.p.path('.claude/settings.json')), 'hooks belong to the plugin')
         gi = read(self.p.path('.gitignore')).split('\n')
-        for line in ('.claude/state/', '.claude/overnight/', '.claude/bughunt/', '.claude/worktrees/'):
+        for line in ('.claude/state/', '.claude/overnight/', '.claude/bughunt/', '.claude/worktrees/',
+                     '.claude/settings.local.json'):
             self.assertIn(line, gi)
         self.assertIn('agent-workflow:start', read(self.p.path('CLAUDE.md')))
 

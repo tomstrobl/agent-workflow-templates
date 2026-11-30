@@ -21,7 +21,8 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TEMPLATES = os.path.join(ROOT, "templates")
-IGNORED = [".claude/state/", ".claude/overnight/", ".claude/bughunt/", ".claude/worktrees/"]
+IGNORED = [".claude/state/", ".claude/overnight/", ".claude/bughunt/", ".claude/worktrees/",
+           ".claude/settings.local.json"]
 OLD_COPIES = [".claude/skills/backlog/SKILL.md", ".claude/skills/overnight/SKILL.md", ".claude/skills/bughunt/SKILL.md",
               ".claude/hooks/verify_gate.py", ".claude/hooks/verify.py"]
 
