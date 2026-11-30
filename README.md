@@ -17,22 +17,86 @@ Everything it writes stays in your project; nothing goes back to this repository
 
 ## Install
 
+Do this once per machine, in Claude Code:
+
 ```
 /plugin marketplace add tomstrobl/agent-workflow-templates
 /plugin install agent-workflow@agent-workflow-templates
-/agent-workflow:workflow-setup        # once per project, from its root
 ```
 
-Setup reads the repository, asks what it cannot tell (ranking rule, human checks, literature), writes `.claude/workflow.*`, proves the verify command and the hooks work, and commits all of it on a `workflow-setup` branch for you to review.
-Merge that branch into your main branch and push it before the first unattended run: every worker starts from the remote's main branch.
+Then restart Claude Code, so the skills and hooks load.
 While this repository is private, installing it needs read access and `gh auth login && gh auth setup-git` once.
-If your `.gitignore` hides `.claude/`, setup stops and says which rule to change, since the workflow's files must be tracked.
 
-Update by hand after a new version (third-party plugins do not update themselves by default):
+Update by hand after a new version (third-party plugins do not update themselves by default), and restart again:
 
 ```
+claude plugin marketplace update agent-workflow-templates
 claude plugin update agent-workflow@agent-workflow-templates
 ```
+
+## Set up a project
+
+Do this once per project.
+
+### 1. Prepare
+
+- Open Claude Code in the project's root folder.
+- The project must be a git repository with a remote you can push to.
+- Commit or stash open changes: setup works on a new branch, `workflow-setup`.
+- Know the one command that tests the project (`make check`, `npm test`, `pytest`); setup proposes one from your CI and build files.
+
+### 2. Run setup
+
+```
+/agent-workflow:workflow-setup
+```
+
+Setup reads the repository and then asks you a few questions at once.
+Its own guess is always the first option.
+
+| Question | What it decides | A good first answer |
+|---|---|---|
+| Ranking rule | The order of the backlog, so what agents work on first | The default: broken verify, then defects users meet, then developer defects, then features |
+| Human checks | What an agent cannot judge alone (UI, sound, hardware), so those branches end as `needs-check`, never `ready` | Whatever in your project needs eyes or ears; "none" for a pure library |
+| Literature | Whether to set up the `literature` and `ideas` skills (needs Zotero) | No; turn it on later by running setup again |
+| Unattended runs | Auto mode, or an allowlist that setup writes to `.claude/settings.local.json` | Auto mode if your account has it, else the allowlist |
+
+If your `.gitignore` hides `.claude/`, setup stops and says which rule to change: the workflow's files must be tracked, since every agent works in a fresh worktree that holds only what git tracks.
+
+### 3. What setup creates
+
+All of it is in your project, on the `workflow-setup` branch.
+
+| File | What it is |
+|---|---|
+| `.claude/workflow.json` | Settings for the hooks and scripts: the verify command, which files it covers, how many workers |
+| `.claude/workflow.md` | What agents must know about the project: ranking rule, worktree setup, human checks, bug hunt beats, what never to do |
+| `.claude/backlog/backlog.md` | The ranked to-do list, seeded with what setup found |
+| `.claude/rules/<topic>.md` | Lessons per subsystem, loaded when an agent opens a matching file |
+| `CLAUDE.md` | One short section that tells every session about the workflow |
+| `.gitignore` | Lines that keep run state (`.claude/state/`, `.claude/overnight/`, `.claude/bughunt/`, `.claude/worktrees/`) out of git |
+
+Setup then proves that it works and tells you the results: verify passes on the unchanged code, the verify gate refuses a stop after a change, the merge guard refuses a self-merge, and a fresh worktree can build and test.
+A verify that fails on unchanged code becomes the first backlog item; it is not a reason to weaken the command.
+
+### 4. Review, merge, push
+
+Read `.claude/workflow.md` and `.claude/workflow.json` on the branch, and correct what is wrong: these two files are what every unattended agent trusts.
+Then merge `workflow-setup` into your main branch and push it.
+Unattended runs check for this and stop without it, because every worker starts from the remote's main branch.
+
+### 5. First runs
+
+Start small, and stay near the machine the first time:
+
+```
+/loop /agent-workflow:bughunt 1h 1        # one hunter for one hour
+/agent-workflow:bughunt report            # read what it found, merge its branch
+/loop /agent-workflow:overnight 2h 1      # one worker for two hours
+/agent-workflow:overnight report          # the report, then merge what you pick
+```
+
+Before you leave a run alone: the session is in auto mode or uses the allowlist (one permission prompt stops the night), and the machine stays awake (a laptop on battery with its lid closed sleeps anyway).
 
 ## Use
 
