@@ -6,11 +6,12 @@ This is a fresh session's work, so reading everything is the point now.
 ## Read
 
 If this session has the Agent tool, hand the reading and writing below to one fresh `general-purpose` agent and keep only its one-line answer; otherwise do it here.
-The reader reads the newest run in `<repo>/.claude/overnight/` (`<repo>` is the main checkout): `run.md`, then every task file, then for each branch `git log --oneline <base>..<branch>` and `git diff --stat <base>..<branch>`.
+The reader reads every run in `<repo>/.claude/overnight/` (`<repo>` is the main checkout) that has no `report.html` yet, oldest first - an `interrupted` run's branches are as ready for review as a finished run's - and any older run whose branches are still unmerged (`git branch --no-merged <main>`): `run.md`, then every task file, then for each branch `git log --oneline <base>..<branch>` and `git diff --stat <base>..<branch>`.
+One report covers them all, written in the newest run's directory, with a section per run when there are several.
 
 ## The report
 
-1. One line for the run: how long it ran, how many tasks, and how many of each outcome.
+1. One line for the runs: how long they ran, how many tasks, and how many of each outcome.
 2. **Check these myself**: the tasks whose outcome is `needs-decision` or `needs-check`, decisions first, because each one is holding a branch and possibly a task behind it.
 3. Each decision's question and options, in full, since the author answers these and they must stand alone; the worker's recommendation beside them.
 4. Each check's handover, in full: what to look at, where, what it should look like, and what was and was not verified.
@@ -27,9 +28,9 @@ As soon as the file is written, open it in the default browser yourself (`open` 
 Make it easy to read:
 
 - Inline CSS only, no external scripts, so it works offline and on a phone.
-- A summary line at the top ("8 h, 5 tasks: 2 need you, 3 can merge"), then a heading per section in the order above, and a coloured badge per outcome: `decision`, `check`, `ready`, `blocked`.
+- The title first, then the summary line ("8 h, 5 tasks: 2 need you, 3 can merge"), then a heading per section in the order above, and a coloured badge per outcome: `decision`, `check`, `ready`, `blocked`.
 - Branches, paths and commands in monospace, and decision options as a list the author can scan fast.
-- Light and dark mode through `prefers-color-scheme`, and a readable width on a phone.
+- Light and dark mode through `prefers-color-scheme`, a viewport meta tag, a readable width on a phone, and `overflow-wrap: anywhere` on `code`, `pre` and links, so a long branch name or path never makes the page scroll sideways at 360 px.
 
 In the chat, give only the one-line summary and the file path.
 Then the author says what happens to each branch, and this session does it.

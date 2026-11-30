@@ -74,11 +74,11 @@ The table holds what the orchestrator needs and nothing it does not: the one-lin
    - One another session started (its workers are not this session's, so it can neither stop nor hear from them): that session died. Commit and push whatever its worktrees hold as `WIP:`, mark it `interrupted`, and start a new run only if the deadline the author asked for is still ahead.
 2. **Collect finished workers** from their one-line results: outcome into the table, and check the branch exists locally and on the remote (`git rev-parse --verify -q`, `git ls-remote <remote> <branch>`) and the task file exists (copied first from the worker's worktree, at the same relative path; the harness refuses a worktree agent's writes to the run directory, so it is always there). Any of the three missing is `blocked`, with what is missing written into the task file's top line.
 3. **Stop workers past** `max_task_minutes` (`TaskStop`), commit whatever their worktree holds as `WIP: stopped at the time limit`, push, and append `blocked (timeout)` to their task file.
-4. **Remove finished worktrees** once their branch is committed and pushed. A worktree with uncommitted changes is never removed; commit it first, as in step 3.
+4. **Remove finished worktrees** once their branch is committed and pushed: `git worktree remove -f -f <worktree>` (the harness locks its worktrees, so one `-f` is not enough). A worktree with uncommitted changes is never removed; commit it first, as in step 3. Then delete the local `worktree-agent-<id>` branch the harness made for it, if it has one (`git branch -D`), after checking that its tip is the base or is contained in the task's branch (`git merge-base --is-ancestor <it> <task branch>`); the run made it, so it is the run's to remove.
 5. **Dispatch** while fewer than `workers` are running and the clock is before the deadline: the lowest-numbered queued task, after planning a new queue if none is left.
 6. **Past the deadline**, set `winding-down` and dispatch nothing. Running workers get until deadline plus grace, then step 3.
 7. **Nothing running and nothing allowed to start:** set `finished`, stop the `caffeinate`, and end the loop with `ScheduleWakeup` `stop: true`. The summary is the morning's job, not this session's.
-8. **Otherwise** `ScheduleWakeup` 1800 s with the prompt `Overnight heartbeat for run <run-id>: continue the overnight skill's wake-up procedure.` A worker's completion notice wakes this session sooner anyway.
+8. **Otherwise** `ScheduleWakeup` for the shorter of 1800 s and `max_task_minutes` (so a worker past its limit is stopped in time), with the prompt `Overnight heartbeat for run <run-id>: continue the overnight skill's wake-up procedure.` A worker's completion notice wakes this session sooner anyway.
 
 Write `run.md` after each step that changed it.
 
@@ -94,7 +94,7 @@ One `general-purpose` agent, no isolation, with this prompt:
 
 > Read `<repo>/.claude/skills/overnight/planner.md` and follow it. Run directory: `<run-dir>`. Next task number: `<n>`. Branch prefix: `<prefix>`. Unmerged branches: `<git branch -a --no-merged <main>, names only>`. Decisions pending from earlier runs: `<task files whose outcome is needs-decision and not yet answered, by path>`. Source: `<backlog, ideas or both>`.
 
-Then read the headings of `queue.md` and strike any that `planner.md`'s excludes rule out, since a planner tends to return what it was handed: mark it `### ~~...~~ (skipped: why)`.
+Then read the headings of `queue.md` and strike any that the excludes rule out (the "Exclude" list in `planner.md`, the one part of it the orchestrator reads: `sed -n '/^\*\*Exclude/,/^\*\*Write/p'`), since a planner tends to return what it was handed: mark it `### ~~...~~ (skipped: why)`.
 
 ## Dispatching
 

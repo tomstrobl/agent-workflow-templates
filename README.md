@@ -63,6 +63,11 @@ It replaces skills and hooks that changed, and never touches what the project ow
 
 `.claude/workflow.md` (read by the agents): what the project is, the ranking rule, how to verify, how to set up a fresh worktree, what needs a human check, which resources only one agent may use at a time, the bug hunt beats, and what no unattended agent may do.
 
+## Known limits
+
+- The verify gate charges a watched file to a session when the file changed after that session began. Two interactive sessions in one checkout therefore charge each other's edits. When that happens, the agent says the edits are not its own and stops again, and the gate lets the second stop through. Unattended agents do not have this problem, because each one works in its own worktree.
+- The harness refuses writes from a worktree subagent outside its worktree, and it deletes a subagent's worktree that holds no commit. So hunters commit their findings on a scratch branch, workers always leave a commit, and the orchestrators copy the reports out.
+
 ## Run state
 
 Runs keep their state in `.claude/overnight/<run-id>/`, `.claude/bughunt/<run-id>/` and `.claude/state/`, all ignored by git.
