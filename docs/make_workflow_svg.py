@@ -40,8 +40,16 @@ def box(x, y, w, h, colours, title, sub=None):
     return out
 
 
-def arrow(d, t):
-    return [f'<path d="{d}" fill="none" stroke="{t["line"]}" stroke-width="1.6" marker-end="url(#head)"/>']
+def arrow(d, t, head=True):
+    """A connector. Every path that carries a head ends in a straight piece, so the head points into its box."""
+    end = ' marker-end="url(#head)"' if head else ''
+    return [f'<path d="{d}" fill="none" stroke="{t["line"]}" stroke-width="1.6" stroke-linecap="round"{end}/>']
+
+
+def bend(x0, y0, x1, y1):
+    """A smooth horizontal S-curve from (x0, y0) to (x1, y1)."""
+    m = (x0 + x1) / 2
+    return f"M{x0},{y0} C{m},{y0} {m},{y1} {x1},{y1}"
 
 
 def group(x, w, n, title, t):
@@ -57,8 +65,8 @@ def group(x, w, n, title, t):
 
 def svg(t):
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" height="{H}" font-family="{FONT}">',
-         '<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">'
-         f'<path d="M0,0 L10,5 L0,10 z" fill="{t["line"]}"/></marker></defs>']
+         '<defs><marker id="head" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto">'
+         f'<path d="M0,1 L10,5 L0,9 L2.2,5 z" fill="{t["line"]}"/></marker></defs>']
 
     # 1  Add work: three equal boxes.
     o += group(4, 156, "1", "Add work", t)
@@ -74,15 +82,17 @@ def svg(t):
           f'<ellipse cx="{cx}" cy="{top}" rx="{(x1 - x0) / 2}" ry="{ry}" fill="{fill}" stroke="{stroke}" stroke-width="2.4"/>',
           f'<text x="{cx}" y="{CY + 6}" fill="{ink}" font-size="17" font-weight="700" text-anchor="middle">Backlog</text>',
           f'<text x="{cx}" y="{CY + 25}" fill="{ink}" font-size="12.5" opacity="0.85" text-anchor="middle">one ranked list</text>']
+    join = x0 - 14
     for y in rows:
-        o += arrow(f"M147,{y} C168,{y} 166,{CY} {x0 - 2},{CY}", t)
+        o += arrow(bend(147, y, join, CY), t, head=False)
+    o += arrow(f"M{join},{CY} L{x0},{CY}", t)
 
     # 2  Overnight: two agents in parallel.
     o += group(322, 158, "2", "Work overnight", t)
     agents = (CY - 46, CY + 46)
     for i, y in enumerate(agents):
         o += box(332, y - 28, 138, 56, t["work"], f"Agent {i + 1}", "one task each")
-        o += arrow(f"M{x1},{CY} C318,{CY} 312,{y} 330,{y}", t)
+        o += arrow(bend(x1, CY, 318, y) + f" L332,{y}", t)
 
     # 3  The verify gate.
     gx, gr = 542, 42
@@ -91,18 +101,20 @@ def svg(t):
     o += [f'<path d="M{gx},{CY - gr} L{gx + gr},{CY} L{gx},{CY + gr} L{gx - gr},{CY} z" fill="{fill}" stroke="{stroke}" stroke-width="1.5"/>',
           f'<text x="{gx}" y="{CY - 1}" fill="{ink}" font-size="15" font-weight="600" text-anchor="middle">verify</text>',
           f'<text x="{gx}" y="{CY + 15}" fill="{ink}" font-size="12.5" text-anchor="middle">passes?</text>']
+    gjoin = gx - gr - 12
     for y in agents:
-        o += arrow(f"M470,{y} C490,{y} 484,{CY} {gx - gr - 2},{CY}", t)
+        o += arrow(bend(470, y, gjoin, CY), t, head=False)
+    o += arrow(f"M{gjoin},{CY} L{gx - gr},{CY}", t)
     # No: back to work, just under the stage boxes.
-    o += arrow(f"M{gx},{CY + gr} C{gx},266 401,266 401,{agents[1] + 30}", t)
+    o += arrow(f"M{gx},{CY + gr} C{gx},262 401,262 401,{agents[1] + 44} L401,{agents[1] + 28}", t)
     o.append(f'<text x="{(gx + 401) / 2}" y="{H - 8}" fill="{t["muted"]}" font-size="12.5" font-weight="600" text-anchor="middle">no: back to work</text>')
 
     # 4  Review: report, then you.
     o += group(604, 150, "4", "Review", t)
     o += box(617, CY - 64, 124, 50, t["you"], "Report", "HTML, phone too")
     o += box(617, CY + 14, 124, 50, t["you"], "You pick", "agent merges")
-    o += arrow(f"M{gx + gr},{CY} C604,{CY} 598,{CY - 39} 615,{CY - 39}", t)
-    o += arrow(f"M679,{CY - 14} L679,{CY + 12}", t)
+    o += arrow(bend(gx + gr, CY, 605, CY - 39) + f" L617,{CY - 39}", t)
+    o += arrow(f"M679,{CY - 14} L679,{CY + 14}", t)
 
     o.append('</svg>')
     return "\n".join(o) + "\n"

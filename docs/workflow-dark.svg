@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 758 282" width="758" height="282" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif">
-<defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#656c76"/></marker></defs>
+<defs><marker id="head" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto"><path d="M0,1 L10,5 L0,9 L2.2,5 z" fill="#656c76"/></marker></defs>
 <rect x="4" y="54" width="156" height="192" rx="14" fill="none" stroke="#3d444d" stroke-width="1.2" stroke-dasharray="5 4"/>
 <circle cx="47.4" cy="34" r="10.5" fill="#f0f6fc"/>
 <text x="47.4" y="38.5" fill="#0d1117" font-size="12.5" font-weight="700" text-anchor="middle">1</text>
@@ -17,9 +17,10 @@
 <ellipse cx="242.0" cy="108" rx="56.0" ry="11" fill="#42181c" stroke="#f85149" stroke-width="2.4"/>
 <text x="242.0" y="156" fill="#ffdcd7" font-size="17" font-weight="700" text-anchor="middle">Backlog</text>
 <text x="242.0" y="175" fill="#ffdcd7" font-size="12.5" opacity="0.85" text-anchor="middle">one ranked list</text>
-<path d="M147,90 C168,90 166,150 184,150" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
-<path d="M147,150 C168,150 166,150 184,150" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
-<path d="M147,210 C168,210 166,150 184,150" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
+<path d="M147,90 C159.5,90 159.5,150 172,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M147,150 C159.5,150 159.5,150 172,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M147,210 C159.5,210 159.5,150 172,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M172,150 L186,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
 <rect x="322" y="54" width="158" height="192" rx="14" fill="none" stroke="#3d444d" stroke-width="1.2" stroke-dasharray="5 4"/>
 <circle cx="342.7" cy="34" r="10.5" fill="#f0f6fc"/>
 <text x="342.7" y="38.5" fill="#0d1117" font-size="12.5" font-weight="700" text-anchor="middle">2</text>
@@ -27,11 +28,11 @@
 <rect x="332" y="76" width="138" height="56" rx="10" fill="#2b1d4a" stroke="#ab7df8" stroke-width="1.5"/>
 <text x="401.0" y="102.0" fill="#ecd8ff" font-size="15" font-weight="600" text-anchor="middle">Agent 1</text>
 <text x="401.0" y="119.0" fill="#ecd8ff" font-size="12.5" opacity="0.85" text-anchor="middle">one task each</text>
-<path d="M298,150 C318,150 312,104 330,104" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
+<path d="M298,150 C308.0,150 308.0,104 318,104 L332,104" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
 <rect x="332" y="168" width="138" height="56" rx="10" fill="#2b1d4a" stroke="#ab7df8" stroke-width="1.5"/>
 <text x="401.0" y="194.0" fill="#ecd8ff" font-size="15" font-weight="600" text-anchor="middle">Agent 2</text>
 <text x="401.0" y="211.0" fill="#ecd8ff" font-size="12.5" opacity="0.85" text-anchor="middle">one task each</text>
-<path d="M298,150 C318,150 312,196 330,196" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
+<path d="M298,150 C308.0,150 308.0,196 318,196 L332,196" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
 <rect x="492" y="54" width="100" height="192" rx="14" fill="none" stroke="#3d444d" stroke-width="1.2" stroke-dasharray="5 4"/>
 <circle cx="519.25" cy="34" r="10.5" fill="#f0f6fc"/>
 <text x="519.25" y="38.5" fill="#0d1117" font-size="12.5" font-weight="700" text-anchor="middle">3</text>
@@ -39,9 +40,10 @@
 <path d="M542,108 L584,150 L542,192 L500,150 z" fill="#3a2c08" stroke="#d29922" stroke-width="1.5"/>
 <text x="542" y="149" fill="#fff0b3" font-size="15" font-weight="600" text-anchor="middle">verify</text>
 <text x="542" y="165" fill="#fff0b3" font-size="12.5" text-anchor="middle">passes?</text>
-<path d="M470,104 C490,104 484,150 498,150" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
-<path d="M470,196 C490,196 484,150 498,150" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
-<path d="M542,192 C542,266 401,266 401,226" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
+<path d="M470,104 C479.0,104 479.0,150 488,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M470,196 C479.0,196 479.0,150 488,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M488,150 L500,150" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
+<path d="M542,192 C542,262 401,262 401,240 L401,224" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
 <text x="471.5" y="274" fill="#9198a1" font-size="12.5" font-weight="600" text-anchor="middle">no: back to work</text>
 <rect x="604" y="54" width="150" height="192" rx="14" fill="none" stroke="#3d444d" stroke-width="1.2" stroke-dasharray="5 4"/>
 <circle cx="652.3" cy="34" r="10.5" fill="#f0f6fc"/>
@@ -53,6 +55,6 @@
 <rect x="617" y="164" width="124" height="50" rx="10" fill="#0f3420" stroke="#3fb950" stroke-width="1.5"/>
 <text x="679.0" y="187.0" fill="#c6f6d5" font-size="15" font-weight="600" text-anchor="middle">You pick</text>
 <text x="679.0" y="204.0" fill="#c6f6d5" font-size="12.5" opacity="0.85" text-anchor="middle">agent merges</text>
-<path d="M584,150 C604,150 598,111 615,111" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
-<path d="M679,136 L679,162" fill="none" stroke="#656c76" stroke-width="1.6" marker-end="url(#head)"/>
+<path d="M584,150 C594.5,150 594.5,111 605,111 L617,111" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
+<path d="M679,136 L679,164" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
 </svg>
