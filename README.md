@@ -3,15 +3,55 @@
 A Claude Code plugin: agents fill one backlog, other agents work it, and nothing reaches you before it passes verify.
 
 ```mermaid
+%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 22, "rankSpacing": 48, "padding": 12}}}%%
 flowchart LR
-    BH["🐞 Bug hunt<br/>/bughunt"] -- add --> BL
-    LIT["📚 Literature<br/>/literature"] -- ideas --> BL
-    YOU1["🧑 You"] -- add --> BL
-    BL[("📋 Backlog<br/>ranked")] -- "top tasks" --> ON["🌙 Overnight<br/>one task per agent,<br/>own branch"]
-    ON --> V{"✅ verify<br/>passes?"}
-    V -- no --> ON
-    V -- yes --> R["📄 Morning report"]
-    R --> YOU2["🧑 You pick,<br/>agent merges"]
+    subgraph ADD["Add work"]
+        direction TB
+        BH["Bug hunt"]
+        LIT["Literature"]
+        ME["You"]
+    end
+
+    BL[("<b>Backlog</b><br/>one ranked list")]
+
+    subgraph NIGHT["Overnight"]
+        direction TB
+        W1["Agent 1<br/>own branch"]
+        W2["Agent 2<br/>own branch"]
+    end
+
+    V{"verify<br/>passes?"}
+
+    subgraph MORNING["Morning"]
+        direction TB
+        REP["Report"]
+        YOU["You pick,<br/>agent merges"]
+        REP --> YOU
+    end
+
+    BH --> BL
+    LIT --> BL
+    ME --> BL
+    BL -- "top tasks" --> W1
+    BL --> W2
+    W1 --> V
+    W2 --> V
+    V -- "no: fix" --> NIGHT
+    V -- yes --> REP
+
+    classDef add fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e,stroke-width:1.5px
+    classDef hub fill:#fee2e2,stroke:#dc2626,color:#7f1d1d,stroke-width:2.5px
+    classDef work fill:#ede9fe,stroke:#7c3aed,color:#3b0764,stroke-width:1.5px
+    classDef gate fill:#fef3c7,stroke:#d97706,color:#78350f,stroke-width:1.5px
+    classDef you fill:#dcfce7,stroke:#16a34a,color:#14532d,stroke-width:1.5px
+    class BH,LIT,ME add
+    class BL hub
+    class W1,W2 work
+    class V gate
+    class REP,YOU you
+    style ADD fill:none,stroke:#94a3b8,stroke-dasharray:4 4
+    style NIGHT fill:none,stroke:#94a3b8,stroke-dasharray:4 4
+    style MORNING fill:none,stroke:#94a3b8,stroke-dasharray:4 4
 ```
 
 ## Install
