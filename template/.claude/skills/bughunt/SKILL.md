@@ -53,7 +53,7 @@ A pass-2 hunter is handed pass 1's findings and told to use the lenses it did no
 Everything lives in `<repo>/.claude/bughunt/<run-id>/` (gitignored), where `<repo>` is the main checkout (the first path `git worktree list` prints) and `<run-id>` is the start time as `YYYY-MM-DD-HHMM`:
 
 - `run.md` - the settings block and the table. The only file the orchestrator reads every wake-up.
-- `<beat>/` or `<beat>-2/` - one directory per hunter: `findings.md` and its repro programs, copied out of the hunter's worktree by the orchestrator.
+- `<beat>/` or `<beat>-2/` - one directory per hunter: `findings.md` and its repro programs, copied out of the hunter's worktree by the orchestrator. The hunter commits that directory on its scratch branch (`git add -f`, since `.claude/bughunt/` is ignored): the harness deletes a subagent's worktree that holds no commit when it finishes, and it refuses a worktree agent's writes outside its worktree, so an uncommitted directory is lost and the run directory cannot be written directly.
 - `writeup.md` - the write-up agent's notes: what it merged, dropped and could not reproduce.
 - `<name>.lock` - a directory per exclusive resource; whoever made it holds the resource.
 
@@ -80,10 +80,10 @@ branch: bug-hunt-2026-01-31
 1. **Read the clock** (`date +%s`) and the newest `run.md` whose status is not `finished` or `interrupted`.
    - None: start one (below).
    - One this session started: carry on.
-   - One another session started: that session died. Copy each of its worktrees' `.claude/bughunt/<run-id>/` directories into its run directory, mark it `interrupted`, and go straight to the write-up for it if any `findings.md` exists; findings already made are worth an item.
-2. **Collect finished hunters** from their one-line results: copy `<worktree>/.claude/bughunt/<run-id>/<dir>` to `<run-dir>/` with `cp -R`, check `findings.md` arrived, and put the outcome and the count in the table and the ledger. No `findings.md` is `lost`, and the beat goes back in the queue once.
+   - One another session started: that session died. Mark it `interrupted`, and go straight to the write-up for it if any `findings.md` exists; findings already made are worth an item.
+2. **Collect finished hunters** from their one-line results: copy `<worktree>/.claude/bughunt/<run-id>/<dir>` to `<run-dir>/` with `cp -R` (the worktree path is in the agent's result and in the table; if the worktree is gone, `git show <hunter branch>:.claude/bughunt/<run-id>/<dir>/findings.md` still has it), check `findings.md` arrived, and put the outcome and the count in the table and the ledger. No `findings.md` is `lost`, and the beat goes back in the queue once.
 3. **Stop hunters past** `max_hunt_minutes` (`TaskStop`) and collect whatever their directory holds, as step 2; a half-written `findings.md` still counts.
-4. **Remove a collected hunter's worktree** with `git worktree remove --force`, and delete its local branch. This is deliberate and unlike the overnight skill: a hunter's worktree is scratch by contract, and everything it keeps is in the directory step 2 copied. Never before the copy, and never a worktree this run did not create.
+4. **Remove a collected hunter's worktree** with `git worktree remove --force`, and delete its local branch (`git branch -D`; it was never pushed). This is deliberate and unlike the overnight skill: a hunter's worktree is scratch by contract, and everything it keeps is in the directory step 2 copied. Never before the copy, and never a worktree this run did not create.
 5. **Dispatch** while fewer than `workers` are hunting and the clock is before the deadline: the next beat by the ledger rule.
 6. **Past the deadline**, set `winding-down` and dispatch nothing. Hunters get until deadline plus grace, then step 3.
 7. **No hunter left and the status is `winding-down`:** set `writing-up` and dispatch the write-up agent (below). If no directory holds a finding, skip it and go to step 8 with "found nothing" in `run.md`.
@@ -104,7 +104,7 @@ A red verify on the main branch does not stop a hunt; it is the `tests` beat's f
 
 One `Agent` call per beat, `isolation: "worktree"`, in the background, with this prompt:
 
-> Read `<repo>/.claude/skills/bughunt/hunter.md` and follow it. Your beat is `<beat>`: <the beat's row from workflow.md, in words>. Rule file: `<repo>/.claude/rules/<file>` (or none). Pass: `<1|2>`. Base: `<sha>`. Run id: `<run-id>`. Run directory: `<run-dir>`. Your directory: `.claude/bughunt/<run-id>/<beat or beat-2>/` inside your worktree. Stop by `<HH:MM>`. Earlier findings on this beat: `<path to pass 1's findings.md, or none>`.
+> Read `<repo>/.claude/skills/bughunt/hunter.md` and follow it. Your beat is `<beat>`: <the beat's row from workflow.md, in words>. Rule file: `<repo>/.claude/rules/<file>` (or none). Pass: `<1|2>`. Base: `<sha>`. Run id: `<run-id>`. Run directory: `<run-dir>`. Your directory: `.claude/bughunt/<run-id>/<beat or beat-2>/` inside your worktree, committed on your scratch branch. Stop by `<HH:MM>`. Earlier findings on this beat: `<path to pass 1's findings.md, or none>`.
 
 Record the agent's id, its worktree and the start time in the table straight away.
 

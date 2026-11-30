@@ -62,8 +62,8 @@ branch: <branch>   commits: <k>   pushed: yes|no   verify: pass|fail (<summary l
 ## Noticed
 ```
 
-Worktree isolation may refuse a write to the run directory.
-Then write the task file at the same relative path inside your worktree, leave it uncommitted, and end your line with `report=worktree`; the orchestrator copies it across.
+The harness refuses a worktree agent's writes outside its worktree, so write the task file at the same relative path inside your worktree, `.claude/overnight/<run-id>/<nn>-<slug>.md` (git-ignored: leave it uncommitted), and the orchestrator copies it across.
+Your branch must hold at least one commit when you finish (`git commit --allow-empty -m "WIP: <why nothing changed>"` if need be): the harness deletes a worktree with no commit, and the uncommitted task file with it.
 
-**Your final message is one line and nothing else:** `<outcome> <branch> pushed=<yes|no> verify=<pass|fail>`.
+**Your final message is one line and nothing else:** `<outcome> <branch> pushed=<yes|no> verify=<pass|fail> report=worktree`.
 The orchestrator runs all night in one context and reads only that line; everything else belongs in the file.

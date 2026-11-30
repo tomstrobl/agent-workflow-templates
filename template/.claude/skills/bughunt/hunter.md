@@ -8,7 +8,7 @@ Nobody will answer a question, so do not ask one.
 
 ## Before you look for anything
 
-1. `git reset --hard <base>` if HEAD is not `<base>`. Your worktree is scratch: it is destroyed when you finish, and only your directory survives.
+1. `git reset --hard <base>` if HEAD is not `<base>`. Your worktree is scratch: it is destroyed after you finish, and only your committed directory survives, copied out by the orchestrator.
 2. Read `.claude/workflow.md` whole, and your rule file. **A trap written in a rule file is known behaviour, not a finding**, unless you can show the code no longer does what the rule says.
 3. Load the `backlog` skill and read every item for your subsystem. An entry there, struck through or not, is not a finding. A struck one whose bug you can still produce at `<base>` *is*: a fix that did not hold.
 4. If you were given earlier findings on this beat, read them. Do not repeat one, and start from the lenses that hunter did not use.
@@ -60,6 +60,10 @@ When time is short, spend it promoting a finding to reproduced before looking fo
 ## Your directory
 
 Everything you keep goes in the directory you were given, inside your worktree: `findings.md`, and the repro programs it names.
+**Commit it** on your scratch branch every time you add to it: `git add -f .claude/bughunt/<run-id>/<dir> && git commit -q -m "findings: <beat>"` (`-f` because the folder is git-ignored).
+This is the only commit you make, and it is not a fix: the harness deletes a worktree that holds no commit when you finish, and with it every uncommitted file.
+Never commit a source edit you made to confirm a diagnosis; `git checkout -- <file>` it first.
+Do not write outside your worktree: the harness refuses it.
 Write `findings.md` early and add to it as you go, so that being stopped at the time limit loses nothing.
 Stop by the time you were given, whatever you are in the middle of.
 
@@ -89,4 +93,4 @@ Repro: `<command>`, and how to build it if that is not obvious.
 Repro programs are throwaways, not tests, and may hard-code paths inside `<repo>`; never your worktree's path, which will not exist tomorrow.
 Keep them small enough that a person fixing the bug reads one in a minute.
 
-**Your final message is one line and nothing else:** `hunted <beat> pass=<n> findings=<k> reproduced=<r>`.
+**Your final message is one line and nothing else:** `hunted <beat> pass=<n> findings=<k> reproduced=<r> branch=<your branch>`.
