@@ -1,0 +1,12 @@
+{
+  "name": "agent-workflow-templates",
+  "owner": { "name": "Tom Strobl" },
+  "description": "The agent workflow plugin: backlog, bug hunt, overnight runs, literature and ideas, verify gate.",
+  "plugins": [
+    {
+      "name": "agent-workflow",
+      "source": "./",
+      "description": "Backlog, bug hunt, overnight runs, literature and ideas skills, with a verify gate and a self-merge guard."
+    }
+  ]
+}

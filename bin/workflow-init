@@ -1,0 +1,103 @@
+#!/usr/bin/env python3
+"""Create the project-owned files of the agent workflow in a git repository.
+
+    workflow-init [project dir]            # create what is missing, never overwrite
+    workflow-init [project dir] --update   # also replace the CLAUDE.md section with this version's
+
+The plugin holds the skills, hooks and scripts; a project holds only its own state:
+    .claude/workflow.json     settings read by the hooks and scripts
+    .claude/workflow.md       what the agents need to know about this project
+    .claude/backlog/backlog.md, closed/, repro/
+    .claude/ideas/items/      (ranking.md is generated)
+    .claude/rules/            one lessons file per topic (an example while there is none)
+and a section in CLAUDE.md, and the run-state folders in .gitignore.
+/workflow-setup runs this first, then fills the files in for the repository.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TEMPLATES = os.path.join(ROOT, "templates")
+IGNORED = [".claude/state/", ".claude/overnight/", ".claude/bughunt/", ".claude/worktrees/"]
+OLD_COPIES = [".claude/skills/backlog/SKILL.md", ".claude/skills/overnight/SKILL.md", ".claude/skills/bughunt/SKILL.md",
+              ".claude/hooks/verify_gate.py", ".claude/hooks/verify.py"]
+
+
+def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    update = "--update" in sys.argv
+    start = args[0] if args else os.getcwd()
+    r = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=start, capture_output=True, text=True)
+    if r.returncode != 0:
+        print(f"workflow-init: {start} is not in a git repository (run git init first)", file=sys.stderr)
+        return 1
+    top = r.stdout.strip()
+    made, kept = [], []
+
+    def place(src, dst):
+        full = os.path.join(top, dst)
+        if os.path.exists(full):
+            kept.append(dst)
+            return
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        shutil.copyfile(os.path.join(TEMPLATES, src), full)
+        made.append(dst)
+
+    place("workflow.json", ".claude/workflow.json")
+    place("workflow.md", ".claude/workflow.md")
+    place("backlog.md", ".claude/backlog/backlog.md")
+    for d in (".claude/backlog/closed", ".claude/backlog/repro", ".claude/ideas/items"):
+        os.makedirs(os.path.join(top, d), exist_ok=True)
+        keep = os.path.join(top, d, ".gitkeep")
+        if not os.listdir(os.path.join(top, d)):
+            open(keep, "w").close()
+    rules = os.path.join(top, ".claude", "rules")
+    if not os.path.isdir(rules) or not [f for f in os.listdir(rules) if f.endswith(".md")]:
+        place("rules/example-topic.md", ".claude/rules/example-topic.md")
+
+    # Run state stays out of git.
+    gi = os.path.join(top, ".gitignore")
+    text = open(gi).read() if os.path.exists(gi) else ""
+    missing = [line for line in IGNORED if line not in text.splitlines()]
+    if missing:
+        with open(gi, "a") as f:
+            if text and not text.endswith("\n"):
+                f.write("\n")
+            f.write("\n".join(missing) + "\n")
+        made.append(".gitignore (" + ", ".join(missing) + ")")
+
+    # The CLAUDE.md section, between markers so --update can replace it.
+    section = open(os.path.join(TEMPLATES, "CLAUDE.section.md")).read().strip()
+    cm = os.path.join(top, "CLAUDE.md")
+    current = open(cm).read() if os.path.exists(cm) else ""
+    pattern = re.compile(r"<!-- agent-workflow:start -->.*?<!-- agent-workflow:end -->", re.S)
+    if pattern.search(current):
+        if update and pattern.search(current).group(0) != section:
+            with open(cm, "w") as f:
+                f.write(pattern.sub(lambda m: section, current))
+            made.append("CLAUDE.md (section replaced)")
+        else:
+            kept.append("CLAUDE.md section")
+    else:
+        with open(cm, "a") as f:
+            f.write(("\n" if current and not current.endswith("\n\n") else "") + section + "\n")
+        made.append("CLAUDE.md (section added)")
+
+    for line in made:
+        print("created  " + line)
+    for line in kept:
+        print("kept     " + line)
+    old = [p for p in OLD_COPIES if os.path.exists(os.path.join(top, p))]
+    if old:
+        print("\nThis project still has copies from the old template install (" + ", ".join(old) + ").")
+        print("Delete .claude/skills/{backlog,bughunt,overnight,literature,ideas,workflow-setup}, .claude/hooks/{verify.py,")
+        print("verify_gate.py,self_merge_guard.py} and their two hook entries in .claude/settings.json, or they run twice.")
+        print("Move the old list from .claude/skills/backlog/SKILL.md into .claude/backlog/backlog.md first.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

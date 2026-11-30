@@ -1,0 +1,19 @@
+{
+  "name": "agent-workflow",
+  "version": "0.1.0",
+  "description": "One central backlog that agents fill (bug hunts, literature) and work (overnight runs), a verify gate before any agent talks to you, lessons per topic, and a morning report to merge from.",
+  "author": {
+    "name": "Tom Strobl"
+  },
+  "repository": "https://github.com/tomstrobl/agent-workflow-templates",
+  "license": "MIT",
+  "keywords": [
+    "backlog",
+    "overnight",
+    "bug-hunt",
+    "literature",
+    "zotero",
+    "workflow",
+    "verify"
+  ]
+}
