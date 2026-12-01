@@ -25,7 +25,6 @@ Do this once per machine, in Claude Code:
 ```
 
 Then restart Claude Code, so the skills and hooks load.
-While this repository is private, installing it needs read access and `gh auth login && gh auth setup-git` once.
 
 Update by hand after a new version (third-party plugins do not update themselves by default), and restart again:
 
