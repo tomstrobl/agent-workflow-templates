@@ -5,7 +5,7 @@ Everything it writes stays in your project; nothing goes back to this repository
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/workflow-dark.svg">
-  <img alt="Workflow: bug hunts, literature and you add work to one ranked backlog; overnight agents take the top tasks, one task and branch each; verify must pass, else back to work; a morning report goes to you, you pick, and the agent merges." src="docs/workflow-light.svg" width="100%">
+  <img alt="Workflow: bug hunts, literature and you add work to one ranked backlog; overnight agents take the top tasks, one task and branch each; verify must pass, else back to work; a morning report goes to you, you pick or /get-it-done takes each worker's recommendation, and the agent merges." src="docs/workflow-light.svg" width="100%">
 </picture>
 
 ## Requirements

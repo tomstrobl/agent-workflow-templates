@@ -111,10 +111,13 @@ def svg(t):
 
     # 4  Review: report, then you.
     o += group(604, 150, "4", "Review", t)
-    o += box(617, CY - 64, 124, 50, t["you"], "Report", "HTML, phone too")
-    o += box(617, CY + 14, 124, 50, t["you"], "You pick", "agent merges")
-    o += arrow(bend(gx + gr, CY, 605, CY - 39) + f" L617,{CY - 39}", t)
-    o += arrow(f"M679,{CY - 14} L679,{CY + 14}", t)
+    # You pick, or /get-it-done takes each worker's own recommendation; either way an agent merges.
+    o += box(617, CY - 87, 124, 46, t["you"], "Report", "HTML, phone too")
+    o += box(617, CY - 23, 124, 46, t["you"], "You pick", "or /get-it-done")
+    o += box(617, CY + 41, 124, 46, t["you"], "Merged", "agent merges")
+    o += arrow(bend(gx + gr, CY, 605, CY - 64) + f" L617,{CY - 64}", t)
+    o += arrow(f"M679,{CY - 41} L679,{CY - 23}", t)
+    o += arrow(f"M679,{CY + 23} L679,{CY + 41}", t)
 
     o.append('</svg>')
     return "\n".join(o) + "\n"

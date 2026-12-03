@@ -49,12 +49,16 @@
 <circle cx="652.3" cy="34" r="10.5" fill="#f0f6fc"/>
 <text x="652.3" y="38.5" fill="#0d1117" font-size="12.5" font-weight="700" text-anchor="middle">4</text>
 <text x="669.3" y="39" fill="#f0f6fc" font-size="14" font-weight="600">Review</text>
-<rect x="617" y="86" width="124" height="50" rx="10" fill="#0f3420" stroke="#3fb950" stroke-width="1.5"/>
-<text x="679.0" y="109.0" fill="#c6f6d5" font-size="15" font-weight="600" text-anchor="middle">Report</text>
-<text x="679.0" y="126.0" fill="#c6f6d5" font-size="12.5" opacity="0.85" text-anchor="middle">HTML, phone too</text>
-<rect x="617" y="164" width="124" height="50" rx="10" fill="#0f3420" stroke="#3fb950" stroke-width="1.5"/>
-<text x="679.0" y="187.0" fill="#c6f6d5" font-size="15" font-weight="600" text-anchor="middle">You pick</text>
-<text x="679.0" y="204.0" fill="#c6f6d5" font-size="12.5" opacity="0.85" text-anchor="middle">agent merges</text>
-<path d="M584,150 C594.5,150 594.5,111 605,111 L617,111" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
-<path d="M679,136 L679,164" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
+<rect x="617" y="63" width="124" height="46" rx="10" fill="#0f3420" stroke="#3fb950" stroke-width="1.5"/>
+<text x="679.0" y="84.0" fill="#c6f6d5" font-size="15" font-weight="600" text-anchor="middle">Report</text>
+<text x="679.0" y="101.0" fill="#c6f6d5" font-size="12.5" opacity="0.85" text-anchor="middle">HTML, phone too</text>
+<rect x="617" y="127" width="124" height="46" rx="10" fill="#0f3420" stroke="#3fb950" stroke-width="1.5"/>
+<text x="679.0" y="148.0" fill="#c6f6d5" font-size="15" font-weight="600" text-anchor="middle">You pick</text>
+<text x="679.0" y="165.0" fill="#c6f6d5" font-size="12.5" opacity="0.85" text-anchor="middle">or /get-it-done</text>
+<rect x="617" y="191" width="124" height="46" rx="10" fill="#0f3420" stroke="#3fb950" stroke-width="1.5"/>
+<text x="679.0" y="212.0" fill="#c6f6d5" font-size="15" font-weight="600" text-anchor="middle">Merged</text>
+<text x="679.0" y="229.0" fill="#c6f6d5" font-size="12.5" opacity="0.85" text-anchor="middle">agent merges</text>
+<path d="M584,150 C594.5,150 594.5,86 605,86 L617,86" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
+<path d="M679,109 L679,127" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
+<path d="M679,173 L679,191" fill="none" stroke="#656c76" stroke-width="1.6" stroke-linecap="round" marker-end="url(#head)"/>
 </svg>
