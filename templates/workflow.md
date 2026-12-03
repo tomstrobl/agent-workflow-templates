@@ -1,6 +1,6 @@
 # Agent workflow for this project
 
-This file is the project-specific half of the workflow skills (`backlog`, `ideas`, `literature`, `overnight`, `bughunt`).
+This file is the project-specific half of the workflow skills (`backlog`, `ideas`, `literature`, `overnight`, `get-it-done`, `bughunt`).
 The skills are generic; everything they need to know about this project is here or in `workflow.json` beside this file.
 `/agent-workflow:workflow-setup` fills both in; after that, keep this file short and true.
 Every section below is read by unattended agents that cannot ask a question, so write each one as an instruction.

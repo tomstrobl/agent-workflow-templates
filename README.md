@@ -95,6 +95,8 @@ Start small, and stay near the machine the first time:
 /agent-workflow:overnight report          # the report, then merge what you pick
 ```
 
+When you trust the workers' judgement, `/agent-workflow:get-it-done` replaces the report step: see "Finish a run without you" below.
+
 Before you leave a run alone: the session is in auto mode or uses the allowlist (one permission prompt stops the night), and the machine stays awake (a laptop on battery with its lid closed sleeps anyway).
 
 ## Use
@@ -105,11 +107,24 @@ Before you leave a run alone: the session is in auto mode or uses the allowlist 
 | `/loop /agent-workflow:bughunt 4h` | Find bugs, add them as one backlog item |
 | `/loop /agent-workflow:overnight 8h` | Work the backlog while you sleep |
 | `/agent-workflow:overnight report` | Morning report, then merge what you pick |
+| `/agent-workflow:get-it-done` | Finish the run without you: take each worker's recommendation, judge checks by the numbers, merge |
 | `/agent-workflow:literature <topic>` | Papers → Zotero → linked notes → ranked ideas |
 
 Hooks run for you.
 When a session or a subagent changed code and `workflow-verify` has not passed since, its stop is refused once; it then runs verify, or says why it stops without (a question, a blocked task), so a failing branch reaches you marked `blocked`, never `ready`.
 `git merge <the branch you are on>` is refused.
+
+### Finish a run without you
+
+`/agent-workflow:get-it-done` is your standing answer to every open question of an overnight run: "go with the workers' recommendations until it is done".
+Use it after a run when you do not want to answer each decision yourself.
+
+- **Decisions**: it takes the option each worker recommended, word for word, and resumes the task on its branch until it is `ready` or `needs-check`. It asks you only when a worker gave no clear recommendation, when two contradict, or when one conflicts with the main branch.
+- **Human checks**: it decides a `needs-check` task from what the worker measured against the main branch. What no number can reach stays as one line in the report for you. A check that `.claude/workflow.md` says must never be judged by numbers alone stays with you.
+- **Merges**: one branch at a time, rebased onto the main branch, verified, fast-forwarded and pushed; then it deletes the merged branch. A conflict that is not plain stops that branch and comes to you.
+- **Report**: `report.html` in the run's directory, with each merge's SHA, each decision and whose recommendation it was, and the checks left for you.
+
+It never takes an option the worker did not rank first, never merges with a failing verify, and stops all workers when you say "take a break".
 
 ## Good to know
 

@@ -34,7 +34,7 @@ Make it easy to read:
 
 In the chat, give only the one-line summary and the file path.
 Then the author says what happens to each branch, and this session does it.
-For many decisions, offer "take every worker's recommendation" as one answer.
+For many decisions, offer "take every worker's recommendation" as one answer: that answer is the `get-it-done` skill (`/agent-workflow:get-it-done`), so load it and follow it.
 
 ## Merging
 

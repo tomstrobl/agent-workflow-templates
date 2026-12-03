@@ -215,7 +215,7 @@ class PluginTest(unittest.TestCase):
         market = load(os.path.join(ROOT, '.claude-plugin', 'marketplace.json'))
         self.assertEqual(market['plugins'][0]['name'], plugin['name'])
         self.assertEqual(market['plugins'][0]['source'], './')
-        for name in ('backlog', 'bughunt', 'overnight', 'literature', 'ideas', 'workflow-setup'):
+        for name in ('backlog', 'bughunt', 'overnight', 'get-it-done', 'literature', 'ideas', 'workflow-setup'):
             self.assertTrue(read(os.path.join(ROOT, 'skills', name, 'SKILL.md')).startswith('---\nname: ' + name + '\n'), name)
 
     def test_hook_commands_point_at_files(self):

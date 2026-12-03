@@ -67,7 +67,7 @@ Commit on the branch (no agent trailer), and tell the author:
 
 - what you set (the verify command and its time, the beats, the ranking rule) and what you assumed;
 - the results of step 4;
-- how to use it: `/agent-workflow:backlog` to see the list, `/loop /agent-workflow:bughunt 2h` to fill it, `/loop /agent-workflow:overnight 8h` to work it, `/agent-workflow:overnight report` in the morning, and for literature `/agent-workflow:literature <topic>`;
+- how to use it: `/agent-workflow:backlog` to see the list, `/loop /agent-workflow:bughunt 2h` to fill it, `/loop /agent-workflow:overnight 8h` to work it, `/agent-workflow:overnight report` in the morning (or `/agent-workflow:get-it-done` to take every worker's recommendation and merge), and for literature `/agent-workflow:literature <topic>`;
 - **that the `workflow-setup` branch must be merged into the main branch and pushed before the first unattended run**: every worker starts in a fresh worktree of the remote's main branch, and without these files there it has no settings and no verify command (the runs check this and stop);
 - that unattended runs need auto mode or the allowlist from step 3, a remote to push to, and a machine that stays awake;
 - that a run stops early at the account's usage limit, and that the plugin updates only by hand (`claude plugin update agent-workflow@agent-workflow-templates`).
